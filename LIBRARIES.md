@@ -23,10 +23,17 @@ Repo: https://github.com/nolanlawson/emoji-picker-element/tree/1cd4b9da68a54fabe
 Direct URL: *No official build provided, need to build it yourself*  
 Build notes: Building using `npm run build` produces 2 files: `picker.js` and `database.js`. To bundle them into 1 file use Rollup: `rollup picker.js --file emojipicker.js --format iife -n EmojiPicker`  
 
-### GIF.js
-Files: `libraries/gif.js`, `libraries/gif.worker.js`  
-Repo: https://github.com/jnordberg/gif.js/tree/92d27a02841339e202c75150dcf6fe5f4fa42ec5  
-Direct URLs: https://raw.githubusercontent.com/jnordberg/gif.js/92d27a02841339e202c75150dcf6fe5f4fa42ec5/dist/gif.js, https://raw.githubusercontent.com/jnordberg/gif.js/92d27a02841339e202c75150dcf6fe5f4fa42ec5/dist/gif.worker.js  
+### Mediabunny
+File: `libraries/mediabunny.min.js`  
+Repo: https://github.com/Vanilagy/mediabunny/tree/52ca0157194bad6ae3f2a4238cf7cffaa7b8449a (npm `mediabunny@1.66.5`)  
+Direct URL: *No official build with only needed parts, need to build it yourself*  
+Build notes: Built using esbuild v0.28.2 from an entry file `entry.js` containing `export { Input, BufferSource, MP4, VideoSampleSink } from 'mediabunny';`, using `esbuild entry.js --bundle --minify --format=iife --global-name=Mediabunny --outfile=mediabunny.min.js`  
+
+### gifenc
+File: `libraries/gifenc.min.js`  
+Repo: https://github.com/mattdesl/gifenc/tree/15e2c3e65ed03c977b42fec48de59b05ee9b9f54 (npm `gifenc@1.0.3`)  
+Direct URL: *No official build provided, need to build it yourself*  
+Build notes: Built using esbuild v0.28.2 from an entry file `entry.js` containing `export { GIFEncoder, quantize, applyPalette } from 'gifenc';`, using `esbuild entry.js --bundle --minify --format=iife --global-name=gifenc --outfile=gifenc.min.js`  
 
 ### parse-css-color
 File: `libraries/parseCssColor.js`  

@@ -43,6 +43,7 @@
         "images/*",
         "fonts/*",
         "libraries/*",
+        "scripts/gifWorker.js",
         "_locales/*",
         "sandbox.html"
       ],

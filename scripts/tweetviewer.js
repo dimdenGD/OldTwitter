@@ -4706,75 +4706,9 @@ class TweetViewer {
             t.extended_entities.media.some((m) => m.type === "animated_gif")
         ) {
             tweetInteractMoreMenuDownloadGifs.forEach((dgb) =>
-                dgb.addEventListener("click", (e) => {
-                    if (downloading) return;
-                    downloading = true;
-                    let n = parseInt(e.target.dataset.gifno) - 1;
-                    let videos = Array.from(
-                        tweet.getElementsByClassName("tweet-media-gif")
-                    );
-                    let video = videos[n];
-                    let canvas = document.createElement("canvas");
-                    canvas.width = video.videoWidth;
-                    canvas.height = video.videoHeight;
-                    let ctx = canvas.getContext("2d");
-                    if (video.duration > 10 && !confirm(LOC.long_vid.message)) {
-                        return (downloading = false);
-                    }
-                    let mde =
-                        tweet.getElementsByClassName("tweet-media-data")[0];
-                    mde.innerText = LOC.initialization.message + "...";
-                    let gif = new GIF({
-                        workers: 4,
-                        quality: 15,
-                        debug: true,
-                        workerScript: window.gifWorkerUrl,
-                    });
-                    video.currentTime = 0;
-                    video.loop = false;
-                    let isFirst = true;
-                    let step = 50;
-                    let interval = setInterval(async () => {
-                        if (isFirst) {
-                            video.currentTime = 0;
-                            isFirst = false;
-                            await sleep(5);
-                        }
-                        mde.innerText = `${
-                            LOC.initialization.message
-                        }... (${Math.round(
-                            ((video.currentTime / video.duration) * 100) | 0
-                        )}%)`;
-                        if (video.currentTime + step / 1000 >= video.duration) {
-                            clearInterval(interval);
-                            gif.on("working", (frame, frames) => {
-                                mde.innerText = `${LOC.converting.message}... (${frame}/${frames})`;
-                            });
-                            gif.on("finished", (blob) => {
-                                mde.innerText = "";
-                                let a = document.createElement("a");
-                                a.href = URL.createObjectURL(blob);
-                                a.download = `${t.id_str}.gif`;
-                                document.body.append(a);
-                                a.click();
-                                a.remove();
-                                downloading = false;
-                                video.loop = true;
-                                video.play();
-                            });
-                            gif.render();
-                            return;
-                        }
-                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                        let imgData = ctx.getImageData(
-                            0,
-                            0,
-                            canvas.width,
-                            canvas.height
-                        );
-                        gif.addFrame(imgData, { delay: step });
-                    }, step);
-                })
+                dgb.addEventListener("click", (e) =>
+                    downloadTweetGif(t, parseInt(e.target.dataset.gifno), tweet)
+                )
             );
         }
 

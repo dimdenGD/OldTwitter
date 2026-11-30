@@ -805,15 +805,6 @@ let page =
 
     history.scrollRestoration = "manual";
 
-    // gif.js
-    fetch(chrome.runtime.getURL("libraries/gif.worker.js"))
-        .then((response) => response.text())
-        .then((text) => {
-            window.gifWorkerUrl = window.URL.createObjectURL(
-                new Blob([text], { type: "text/javascript" })
-            );
-        });
-
     // tinytoast
     if (document.querySelector(".t-wrap")) {
         document.querySelector(".t-wrap").remove();
@@ -856,7 +847,6 @@ let page =
             "layouts/header/script.js",
             `layouts/${page.name}/script.js`,
             "scripts/tweetviewer.js",
-            "libraries/gif.js",
             "libraries/viewer.min.js",
             "libraries/custom-elements.min.js",
             "libraries/emojipicker.js",

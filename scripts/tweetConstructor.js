@@ -1517,7 +1517,7 @@ async function constructTweet(t, tweetConstructorArgs, options = {}) {
         dropDownMoreInteractionsArray.push(
             ...t.extended_entities.media
                 .filter((m) => m.type === "animated_gif")
-                .map((m, i) => {
+                .map((m, i) =>
                     elNew(
                         "span",
                         {
@@ -1525,8 +1525,8 @@ async function constructTweet(t, tweetConstructorArgs, options = {}) {
                             dataset: { gifno: i + 1 },
                         },
                         `${LOC.download_gif.message} (#${i + 1})`
-                    );
-                })
+                    )
+                )
         );
     }
     if (t.extended_entities && t.extended_entities.media.length > 0) {

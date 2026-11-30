@@ -79,6 +79,178 @@ document.addEventListener("securitypolicyviolation", (e) => {
 function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+const GIF_MAX_SIZE = 640;
+const GIF_MAX_FPS = 30;
+const GIF_PALETTE_SAMPLES = 16;
+let gifWorkerUrlPromise;
+function getGifWorkerUrl() {
+    if (!gifWorkerUrlPromise) {
+        gifWorkerUrlPromise = Promise.all(
+            [
+                "libraries/mediabunny.min.js",
+                "libraries/gifenc.min.js",
+                "scripts/gifWorker.js",
+            ].map((f) =>
+                fetch(chrome.runtime.getURL(f)).then((r) => r.text())
+            )
+        ).then((texts) =>
+            URL.createObjectURL(
+                new Blob([texts.join("\n;\n")], { type: "text/javascript" })
+            )
+        );
+        gifWorkerUrlPromise.catch(() => (gifWorkerUrlPromise = null));
+    }
+    return gifWorkerUrlPromise;
+}
+
+// Fallback for browsers without WebCodecs: seek a video frame by frame.
+async function sendSeekedGifFrames(src, worker, onProgress) {
+    const video = document.createElement("video");
+    video.crossOrigin = "anonymous";
+    video.muted = true;
+    video.preload = "auto";
+    await new Promise((resolve, reject) => {
+        video.addEventListener("loadeddata", resolve, { once: true });
+        video.addEventListener("error", () => reject(new Error("Video failed to load")), { once: true });
+        video.src = src;
+    });
+    const duration = video.duration;
+    const scale = Math.min(1, GIF_MAX_SIZE / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const grabAt = async (time) => {
+        await new Promise((resolve) => {
+            video.addEventListener("seeked", resolve, { once: true });
+            video.currentTime = time;
+        });
+        ctx.drawImage(video, 0, 0, width, height);
+        return ctx.getImageData(0, 0, width, height).data.buffer;
+    };
+
+    const samples = [];
+    for (let i = 0; i < GIF_PALETTE_SAMPLES; i++) {
+        samples.push(await grabAt((duration * (i + 0.5)) / GIF_PALETTE_SAMPLES));
+    }
+    worker.postMessage({ type: "start", width, height, samples }, samples);
+
+    const count = Math.max(1, Math.ceil(duration * GIF_MAX_FPS - 0.01));
+    const cs = (i) => Math.round(Math.min(duration, i / GIF_MAX_FPS) * 100);
+    for (let i = 0; i < count; i++) {
+        const rgba = await grabAt(Math.min(duration - 0.001, (i + 0.5) / GIF_MAX_FPS));
+        const delayCs = Math.max(2, cs(i + 1) - cs(i));
+        worker.postMessage({ type: "frame", rgba, delayCs }, [rgba]);
+        onProgress(i / count);
+    }
+    worker.postMessage({ type: "end" });
+    video.removeAttribute("src");
+    video.load();
+}
+
+async function videoToGif(src, onProgress) {
+    const worker = new Worker(await getGifWorkerUrl());
+    try {
+        return await new Promise((resolve, reject) => {
+            const fallback = () =>
+                sendSeekedGifFrames(src, worker, onProgress).catch(reject);
+            worker.onmessage = (e) => {
+                const m = e.data;
+                if (m.type === "progress") onProgress(m.value);
+                else if (m.type === "done")
+                    resolve(new Blob([m.bytes], { type: "image/gif" }));
+                else if (m.type === "unsupported") fallback();
+                else if (m.type === "error") reject(new Error(m.message));
+            };
+            worker.onerror = (e) => reject(e.error || new Error(e.message));
+            _fetch(src)
+                .then((res) => {
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return res.arrayBuffer();
+                })
+                .then((buffer) =>
+                    worker.postMessage(
+                        { type: "decode", buffer, maxSize: GIF_MAX_SIZE, maxFps: GIF_MAX_FPS },
+                        [buffer]
+                    )
+                )
+                .catch((err) => {
+                    console.warn("GIF: fetch failed, using fallback", err);
+                    fallback();
+                });
+        });
+    } finally {
+        worker.terminate();
+    }
+}
+
+let gifDownloading = false;
+async function downloadTweetGif(t, gifNo, tweet) {
+    if (gifDownloading) return;
+    const media = t.extended_entities.media;
+    const gifs = media.filter((m) => m.type === "animated_gif");
+    const item = gifs[gifNo - 1];
+    const video = tweet.getElementsByClassName("tweet-media-gif")[gifNo - 1];
+    if (!item && !video) return;
+    if (video && video.duration > 10 && !confirm(LOC.long_vid.message)) return;
+    gifDownloading = true;
+    const mde = tweet.getElementsByClassName("tweet-media-data")[0];
+    const status = (text) => {
+        if (mde) mde.innerText = text;
+    };
+    status(LOC.initialization.message + "...");
+    try {
+        const src =
+            (video && (video.currentSrc || video.src)) ||
+            item.video_info.variants.find((v) => v.content_type === "video/mp4").url;
+        const blob = await videoToGif(src, (p) =>
+            status(`${LOC.converting.message}... (${Math.round(p * 100)}%)`)
+        );
+
+        const url = new URL(src);
+        const ts = new Date(t.created_at).toISOString().split("T")[0];
+        const extension = "gif";
+        const _index = media.length > 1 ? "_" + (media.indexOf(item) + 1) : "";
+        let filename = `${t.user.screen_name}_${ts}_${t.id_str}${_index}.${extension}`;
+        const filename_template = vars.customDownloadTemplate;
+        if (filename_template && filename_template.length > 0) {
+            const filesave_map = {
+                user_screen_name: t.user.screen_name,
+                user_name: t.user.name,
+                extension,
+                timestamp: ts,
+                id: t.id_str,
+                index: _index,
+                filename: url.pathname.substring(
+                    url.pathname.lastIndexOf("/") + 1,
+                    url.pathname.lastIndexOf(".")
+                ),
+            };
+            filename = filename_template.replace(
+                /\{([\w]+)\}/g,
+                (_, key) => filesave_map[key]
+            );
+        }
+
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (e) {
+        console.error(e);
+        alert(String(e));
+    } finally {
+        status("");
+        gifDownloading = false;
+    }
+}
+
 function createModal(html, className, onclose, canclose) {
     let modal = document.createElement("div");
     modal.classList.add("modal");
@@ -5604,111 +5776,9 @@ async function appendTweet(t, timelineContainer, options = {}) {
             t.extended_entities.media.some((m) => m.type === "animated_gif")
         ) {
             tweetInteractMoreMenuDownloadGifs.forEach((dgb) =>
-                dgb.addEventListener("click", (e) => {
-                    if (downloading) return;
-                    downloading = true;
-                    let n = parseInt(e.target.dataset.gifno) - 1;
-                    let videos = Array.from(
-                        tweet.getElementsByClassName("tweet-media-gif")
-                    );
-                    let video = videos[n];
-                    let canvas = document.createElement("canvas");
-                    canvas.width = video.videoWidth;
-                    canvas.height = video.videoHeight;
-                    let ctx = canvas.getContext("2d");
-                    if (video.duration > 10 && !confirm(LOC.long_vid.message)) {
-                        return (downloading = false);
-                    }
-                    let mde =
-                        tweet.getElementsByClassName("tweet-media-data")[0];
-                    mde.innerText = LOC.initialization.message + "...";
-                    let gif = new GIF({
-                        workers: 4,
-                        quality: 15,
-                        debug: true,
-                        workerScript: window.gifWorkerUrl,
-                    });
-                    video.currentTime = 0;
-                    video.loop = false;
-                    let isFirst = true;
-                    let step = 50;
-                    let interval = setInterval(async () => {
-                        if (isFirst) {
-                            video.currentTime = 0;
-                            isFirst = false;
-                            await sleep(5);
-                        }
-                        mde.innerText = `${
-                            LOC.initialization.message
-                        }... (${Math.round(
-                            ((video.currentTime / video.duration) * 100) | 0
-                        )}%)`;
-                        if (video.currentTime + step / 1000 >= video.duration) {
-                            clearInterval(interval);
-                            gif.on("working", (frame, frames) => {
-                                mde.innerText = `${LOC.converting.message}... (${frame}/${frames})`;
-                            });
-                            gif.on("finished", (blob) => {
-                                mde.innerText = "";
-                                let a = document.createElement("a");
-                                a.href = URL.createObjectURL(blob);
-
-                                let ts = new Date(t.created_at)
-                                    .toISOString()
-                                    .split("T")[0];
-                                let extension = "gif";
-                                let _index =
-                                    t.extended_entities.media.length > 1
-                                        ? "_" + (index + 1)
-                                        : "";
-                                let filename = `${t.user.screen_name}_${ts}_${t.id_str}${_index}.${extension}`;
-                                let filename_template =
-                                    vars.customDownloadTemplate;
-
-                                // use the filename from the user's custom download template, if any
-                                if (
-                                    filename_template &&
-                                    filename_template.length > 0
-                                ) {
-                                    const filesave_map = {
-                                        user_screen_name: t.user.screen_name,
-                                        user_name: t.user.name,
-                                        extension: extension,
-                                        timestamp: ts,
-                                        id: t.id_str,
-                                        index: _index,
-                                        filename: url.pathname.substring(
-                                            url.pathname.lastIndexOf("/") + 1,
-                                            url.pathname.lastIndexOf(".")
-                                        ),
-                                    };
-                                    filename = filename_template.replace(
-                                        /\{([\w]+)\}/g,
-                                        (_, key) => filesave_map[key]
-                                    );
-                                }
-                                a.download = filename;
-
-                                document.body.append(a);
-                                a.click();
-                                a.remove();
-                                downloading = false;
-                                video.loop = true;
-                                video.play();
-                            });
-                            gif.render();
-                            return;
-                        }
-                        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                        let imgData = ctx.getImageData(
-                            0,
-                            0,
-                            canvas.width,
-                            canvas.height
-                        );
-                        gif.addFrame(imgData, { delay: step });
-                    }, step);
-                })
+                dgb.addEventListener("click", (e) =>
+                    downloadTweetGif(t, parseInt(e.target.dataset.gifno), tweet)
+                )
             );
         }
         if (tweetInteractMoreMenuFeedbacks)
