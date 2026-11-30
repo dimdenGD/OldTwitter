@@ -170,8 +170,55 @@ function sendRequestToEventListeners(url, body) {
 }
 
 // transform ugly useless twitter api reply to usable legacy tweet
+function buildUserLegacy(ur) {
+    if (!ur || typeof ur !== "object" || ur.legacy || ur.__typename !== "User") return;
+    let rp = ur.relationship_perspectives || {};
+    let avatar = ur.avatar?.image_url;
+    ur.legacy = {
+        id_str: ur.rest_id,
+        name: ur.core?.name,
+        screen_name: ur.core?.screen_name,
+        created_at: ur.core?.created_at,
+        profile_image_url_https: avatar,
+        default_profile_image: !!avatar && avatar.includes("default_profile_images"),
+        profile_banner_url: ur.banner?.image_url || undefined,
+        location: ur.location?.location || "",
+        description: ur.profile_bio?.description || "",
+        entities: ur.profile_bio?.entities || {},
+        url: ur.website?.url || null,
+        protected: !!ur.privacy?.protected,
+        verified: !!ur.verification?.verified,
+        verified_type: ur.verification?.verified_type,
+        followers_count: ur.relationship_counts?.followers ?? 0,
+        friends_count: ur.relationship_counts?.following ?? 0,
+        statuses_count: ur.tweet_counts?.tweets ?? 0,
+        media_count: ur.tweet_counts?.media_tweets ?? 0,
+        favourites_count: ur.action_counts?.favorites_count ?? 0,
+        following: !!rp.following,
+        followed_by: !!rp.followed_by,
+        blocking: !!rp.blocking,
+        blocked_by: !!rp.blocked_by,
+        muting: !!rp.muting,
+        follow_request_sent: !!ur.follow_request_sent,
+        notifications: !!ur.notifications_settings?.notifications_enabled,
+        can_media_tag: !!ur.media_permissions?.can_media_tag,
+        possibly_sensitive: !!ur.possibly_sensitive,
+        pinned_tweet_ids_str: ur.pinned_items?.tweet_ids_str || [],
+        translator_type: ur.profile_translation?.translator_type,
+        profile_interstitial_type: ur.profile_metadata?.profile_interstitial_type,
+    };
+}
+function buildUserLegacies(obj, depth = 0) {
+    if (!obj || typeof obj !== "object" || depth > 12) return;
+    if (obj.__typename === "User") return buildUserLegacy(obj);
+    for (let k of ["core", "user_results", "result", "tweet", "quoted_status_result", "retweeted_status_result", "legacy"]) {
+        if (obj[k]) buildUserLegacies(obj[k], depth + 1);
+    }
+}
+
 function parseTweet(res) {
     if (typeof res !== "object") return;
+    buildUserLegacies(res);
     if (res.limitedActionResults) {
         let limitation = res.limitedActionResults.limited_actions.find(
             (l) => l.action === "Reply"
@@ -6588,6 +6635,109 @@ const API = {
                             return reject(data.errors[0].message);
                         }
                         resolve(data);
+                    })
+                    .catch((e) => {
+                        reject(e);
+                    });
+            });
+        },
+        lookupV2: (ids) => {
+            return new Promise((resolve, reject) => {
+                fetch(
+                    `/i/api/graphql/yW_CmYWEKwaOpAEHpNSReg/TweetResultsByRestIds?variables=${encodeURIComponent(
+                        JSON.stringify({
+                            tweetIds: ids,
+                            includePromotedContent: false,
+                            withBirdwatchNotes: true,
+                            withVoice: true,
+                            withCommunity: true,
+                        })
+                    )}&features=${encodeURIComponent(
+                        JSON.stringify({
+                            creator_subscriptions_tweet_preview_api_enabled: true,
+                            premium_content_api_read_enabled: false,
+                            communities_web_enable_tweet_community_results_fetch: true,
+                            c9s_tweet_anatomy_moderator_badge_enabled: true,
+                            responsive_web_grok_analyze_button_fetch_trends_enabled: false,
+                            responsive_web_grok_analyze_post_followups_enabled: false,
+                            rweb_cashtags_composer_attachment_enabled: false,
+                            responsive_web_jetfuel_frame: false,
+                            rweb_sports_post_context_enabled: false,
+                            x_elections_post_context_enabled: false,
+                            responsive_web_grok_share_attachment_enabled: false,
+                            responsive_web_grok_annotations_enabled: false,
+                            articles_preview_enabled: true,
+                            responsive_web_edit_tweet_api_enabled: true,
+                            rweb_conversational_replies_downvote_enabled: false,
+                            graphql_is_translatable_rweb_tweet_is_translatable_enabled: true,
+                            view_counts_everywhere_api_enabled: true,
+                            longform_notetweets_consumption_enabled: true,
+                            responsive_web_twitter_article_tweet_consumption_enabled: true,
+                            content_disclosure_indicator_enabled: false,
+                            content_disclosure_ai_generated_indicator_enabled: false,
+                            responsive_web_grok_show_grok_translated_post: false,
+                            responsive_web_grok_analysis_button_from_backend: false,
+                            post_ctas_fetch_enabled: false,
+                            freedom_of_speech_not_reach_fetch_enabled: true,
+                            standardized_nudges_misinfo: true,
+                            tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: true,
+                            rweb_cashtags_enabled: false,
+                            longform_notetweets_rich_text_read_enabled: true,
+                            longform_notetweets_inline_media_enabled: false,
+                            profile_label_improvements_pcf_label_in_post_enabled: false,
+                            responsive_web_profile_redirect_enabled: false,
+                            rweb_tipjar_consumption_enabled: false,
+                            verified_phone_label_enabled: false,
+                            responsive_web_nested_quote_preview_enabled: false,
+                            responsive_web_grok_image_annotation_enabled: false,
+                            responsive_web_grok_imagine_annotation_enabled: false,
+                            responsive_web_made_on_x_label_enabled: false,
+                            responsive_web_grok_community_note_auto_translation_is_enabled: false,
+                            responsive_web_graphql_timeline_navigation_enabled: true,
+                        })
+                    )}&fieldToggles=${encodeURIComponent(
+                        JSON.stringify({
+                            withArticleRichContentState: false,
+                            withArticlePlainText: false,
+                            withArticleSummaryText: false,
+                            withArticleVoiceOver: false,
+                            withGrokAnalyze: false,
+                            withDisallowedReplyControls: false,
+                            withPayments: false,
+                            withDmBlocks: false,
+                            withAuxiliaryUserLabels: false,
+                        })
+                    )}`,
+                    {
+                        headers: {
+                            authorization: OLDTWITTER_CONFIG.public_token,
+                            "x-csrf-token": OLDTWITTER_CONFIG.csrf,
+                            "x-twitter-auth-type": "OAuth2Session",
+                            "content-type": "application/json",
+                            "x-twitter-client-language": LANGUAGE
+                                ? LANGUAGE
+                                : navigator.language
+                                ? navigator.language
+                                : "en",
+                        },
+                        credentials: "include",
+                    }
+                )
+                    .then((i) => i.json())
+                    .then((data) => {
+                        debugLog("tweet.lookupV2", "start", ids, data);
+                        if (data.errors && data.errors[0].code === 32) {
+                            return reject("Not logged in");
+                        }
+                        if (data.errors && data.errors[0] && !data.data) {
+                            return reject(data.errors[0].message);
+                        }
+                        let results = data.data?.tweetResult || [];
+                        let tweets = results
+                            .map((r) => r && r.result && parseTweet(r.result))
+                            .filter((t) => t);
+                        debugLog("tweet.lookupV2", "end", ids, tweets);
+                        resolve(tweets);
                     })
                     .catch((e) => {
                         reject(e);

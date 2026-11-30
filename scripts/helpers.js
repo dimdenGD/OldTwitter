@@ -104,7 +104,6 @@ function getGifWorkerUrl() {
     return gifWorkerUrlPromise;
 }
 
-// Fallback for browsers without WebCodecs: seek a video frame by frame.
 async function sendSeekedGifFrames(src, worker, onProgress) {
     const video = document.createElement("video");
     video.crossOrigin = "anonymous";

@@ -3538,6 +3538,9 @@ video::-internal-media-controls-overlay-cast-button {
     #navbar-user-menu-links>#navbar-user-menu-bookmarks{
         order: 4;
     }
+    #navbar-user-menu-links>#navbar-user-menu-history{
+        order: 5;
+    }
     #navbar-user-menu-links>#navbar-user-menu-unfollowers{
         order: 6;
     }
