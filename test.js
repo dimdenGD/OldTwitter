@@ -196,6 +196,104 @@ const validKey = /^[a-zA-Z0-9_@]+$/;
 const placeholdersRegex = /\$[a-zA-Z0-9_@]+\$/g;
 const validFieldKeys = ['name', 'message', 'description', 'example', 'note', 'placeholders'];
 
+function findDuplicateKeys(text) {
+    const duplicates = new Set();
+    let i = 0;
+
+    function skipWhitespace() {
+        while (i < text.length && (text[i] === ' ' || text[i] === '\n' || text[i] === '\r' || text[i] === '\t')) i++;
+    }
+
+    function parseString() {
+        i++;
+        let s = '';
+        while (i < text.length) {
+            let c = text[i];
+            if (c === '\\') {
+                i++;
+                let n = text[i];
+                if (n === 'u') {
+                    s += String.fromCharCode(parseInt(text.slice(i + 1, i + 5), 16));
+                    i += 5;
+                } else {
+                    s += n === 'n' ? '\n' : n === 'r' ? '\r' : n === 't' ? '\t' : n === 'b' ? '\b' : n === 'f' ? '\f' : n;
+                    i++;
+                }
+            } else if (c === '"') {
+                i++;
+                return s;
+            } else {
+                s += c;
+                i++;
+            }
+        }
+        return s;
+    }
+
+    function parseValue() {
+        skipWhitespace();
+        let c = text[i];
+        if (c === '{') parseObject();
+        else if (c === '[') parseArray();
+        else if (c === '"') parseString();
+        else while (i < text.length && text[i] !== ',' && text[i] !== ']' && text[i] !== '}' && text[i] !== ' ' && text[i] !== '\n' && text[i] !== '\r' && text[i] !== '\t') i++;
+    }
+
+    function parseObject() {
+        i++;
+        let seen = new Set();
+        skipWhitespace();
+        if (text[i] === '}') {
+            i++;
+            return;
+        }
+        while (i < text.length) {
+            skipWhitespace();
+            let key = parseString();
+            if (seen.has(key)) duplicates.add(key);
+            else seen.add(key);
+            skipWhitespace();
+            i++;
+            parseValue();
+            skipWhitespace();
+            if (text[i] === ',') {
+                i++;
+                continue;
+            }
+            if (text[i] === '}') {
+                i++;
+                return;
+            }
+            return;
+        }
+    }
+
+    function parseArray() {
+        i++;
+        skipWhitespace();
+        if (text[i] === ']') {
+            i++;
+            return;
+        }
+        while (i < text.length) {
+            parseValue();
+            skipWhitespace();
+            if (text[i] === ',') {
+                i++;
+                continue;
+            }
+            if (text[i] === ']') {
+                i++;
+                return;
+            }
+            return;
+        }
+    }
+
+    parseValue();
+    return duplicates;
+}
+
 const locales = 
     fs.readdirSync(path.join(__dirname, '_locales'), { withFileTypes: true })
         .filter(dirent => dirent.isDirectory())
@@ -208,13 +306,20 @@ let errors = false;
 
 for(let localeName of locales) {
     let locale;
+    let localeRaw;
 
     try {
-        locale = JSON.parse(fs.readFileSync(path.join(__dirname, '_locales', localeName, 'messages.json')));
+        localeRaw = fs.readFileSync(path.join(__dirname, '_locales', localeName, 'messages.json'), 'utf8');
+        locale = JSON.parse(localeRaw);
     } catch(e) {
         console.error(`❌ (Critical) Error parsing _locales/${localeName}/messages.json`, e);
         errors = true;
         continue;
+    }
+
+    for(let key of findDuplicateKeys(localeRaw)) {
+        console.error(`❌ Duplicate key "${key}" in _locales/${localeName}/messages.json`);
+        errors = true;
     }
 
     if(localeName !== 'en') {

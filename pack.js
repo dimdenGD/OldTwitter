@@ -83,10 +83,13 @@ copyDir('./', './build/OldTwitterFirefox').then(async () => {
     manifest.permissions = manifest.permissions.filter(p => p !== 'declarativeNetRequest' && p !== 'contextMenus');
     manifest.browser_specific_settings = {
         "gecko": {
-            "strict_min_version": "78.0"
+            "strict_min_version": "102.0",
+            "data_collection_permissions": {
+                "required": ["websiteContent"]
+            }
         },
         "gecko_android": {
-            "strict_min_version": "78.0"
+            "strict_min_version": "113.0"
         }
     }
     if(args[0] === '-a') {

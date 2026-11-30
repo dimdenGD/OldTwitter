@@ -183,7 +183,6 @@
     "algo": { "message": "あなたへのおすすめ" },
     "timeline_type": { "message": "タイムラインの種類" },
     "show_topic_tweets": { "message": "「あなたへのおすすめ」でトピックのツイートを表示する" },
-    "slow_show_colors_in_timeline": { "message": "Show custom link colors of users in home timeline (This can cause slow downs on some devices!)"  },
     "enable_twemoji": { "message": "Twitter絵文字ライブラリの有効化" },
     "hearts_instead_stars": { "message": "お気に入りをいいねに変更する" },
     "dark_mode": { "message": "ダークモード" },
