@@ -2466,7 +2466,7 @@ let userDataFunction = async user => {
                 document.addEventListener('click', mobileClickFunction, true);
             }
 
-            let cachedUser = Object.values(userStorage).find(i => i.screen_name.toLowerCase() === username.toLowerCase());
+            let cachedUser = username && Object.values(userStorage).find(i => i.screen_name && i.entities && i.screen_name.toLowerCase() === username.toLowerCase());
             let user = cachedUser ? cachedUser : await API.user.get(id ? id : username, !!id);
             if(stopLoad) return;
             let userPreviews = Array.from(document.getElementsByClassName('user-preview'));
@@ -2559,10 +2559,10 @@ let userDataFunction = async user => {
                 additionalInfoElement.prepend(prof);
                 if(vars.enableTwemoji) twemoji.parse(prof);
             }
-            if(user.url) {
+            let realUrl = user.url && user.entities?.url?.urls?.[0];
+            if(realUrl) {
                 let url = document.createElement('a');
                 url.classList.add('profile-additional-thing', 'profile-additional-url');
-                let realUrl = user.entities.url.urls[0];
                 url.innerText = realUrl.display_url;
                 url.href = realUrl.expanded_url;
                 if(!url.href.startsWith('/')) url.target = "_blank";
@@ -2588,7 +2588,7 @@ let userDataFunction = async user => {
             div.addEventListener('mouseleave', leaveFunction);
             let links = Array.from(div.querySelector('.preview-user-description').querySelectorAll('a'));
             links.forEach(link => {
-                let realLink = user.entities.description?.urls?.find(u => u.url === link.href);
+                let realLink = user.entities?.description?.urls?.find(u => u.url === link.href);
                 if (realLink) {
                     link.href = realLink.expanded_url;
                     if(!link.href.startsWith('/')) link.target = '_blank';
