@@ -80,7 +80,11 @@ if (!isNewTwitterPage) {
         location.replace(location.hash.slice(2));
     }
     if (realPath === "/") {
-        location.replace("/home");
+        let lastRedirect = +sessionStorage.getItem("ot-home-redirect") || 0;
+        if (Date.now() - lastRedirect > 10000) {
+            sessionStorage.setItem("ot-home-redirect", Date.now());
+            location.replace("/home");
+        }
     }
 
     if (realPath === "/intent/user") {
