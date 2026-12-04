@@ -81,9 +81,11 @@ setTimeout(() => {
                     <h2 style="margin:0;margin-bottom:10px;color:var(--darker-gray);font-weight:300">(OldTwitter) ${LOC.new_version.message} - ${chrome.runtime.getManifest().version}</h2>
                     <span id="changelog" style="font-size:14px;color:var(--default-text-color)">
                         <ul>
-                            <li>There's now an experimental Safari support. You can try it out by downloading it from <a href="https://github.com/dimdenGD/OldTwitter/releases" target="_blank">the releases page</a>.</li>
-                            <li>Added history page for tweets you clicked on. You can find it in the user menu.</li>
-                            <li>"Download as GIF" is now much faster, provides better FPS and quality with smaller file sizes.</li>
+                            <li>Added "Copy text" to tweet menu</li>
+                            <li>Algo timeline should work a bit better now</li>
+                            <li>Fixed endless refresh loop if ure logged out</li>
+                            <li>Fixed profile previews</li>
+                            <li>Fixed a whole bunch of things with videos, quote tweets, lists and rate limits</li>
                         </ul>
                     </span>
                 `, 'changelog-modal', () => {}, () => Date.now() - opened > 1250);
