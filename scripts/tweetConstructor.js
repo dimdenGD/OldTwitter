@@ -16,6 +16,34 @@ if (Intl && Intl.DateTimeFormat) {
     });
 }
 
+function wrapMediaCarousel(mediaNode, count, extraClass) {
+    return elNew(
+        "div",
+        { class: ["tweet-media-carousel", extraClass].filter(Boolean) },
+        [
+            mediaNode,
+            elNew("button", {
+                class: "tweet-media-carousel-arrow tweet-media-carousel-prev",
+                type: "button",
+                hidden: true,
+            }),
+            elNew("button", {
+                class: "tweet-media-carousel-arrow tweet-media-carousel-next",
+                type: "button",
+            }),
+            elNew(
+                "div",
+                { class: "tweet-media-carousel-dots" },
+                Array.from({ length: count }, (_, i) =>
+                    elNew("span", {
+                        class: i === 0 ? "tweet-media-carousel-dot-active" : "",
+                    })
+                )
+            ),
+        ]
+    );
+}
+
 const svgPlayIcon = `<svg viewBox="0 0 24 24" class="tweet-media-video-overlay-play">
     <g>
         <path class="svg-play-path" d="M8 5v14l11-7z"></path>
@@ -70,6 +98,7 @@ function renderMultiMediaNodes(tweetObject) {
             }
             newClone.width = w;
             newClone.height = h;
+            newClone.style.setProperty("--media-ratio", `${m.original_info.width} / ${m.original_info.height}`);
             newClone.src =
                 m.media_url_https +
                 (vars.showOriginalImages &&
@@ -100,6 +129,7 @@ function renderMultiMediaNodes(tweetObject) {
             }
             newClone.width = w;
             newClone.height = h;
+            newClone.style.setProperty("--media-ratio", `${m.original_info.width} / ${m.original_info.height}`);
             newClone.loop = true;
 
             newClone.defaultMuted = true;
@@ -139,6 +169,7 @@ function renderMultiMediaNodes(tweetObject) {
             }
             newClone.width = w;
             newClone.height = h;
+            newClone.style.setProperty("--media-ratio", `${m.original_info.width} / ${m.original_info.height}`);
             newClone.controls = true;
 
             newClone.disableRemotePlayback = true;
@@ -362,6 +393,10 @@ async function constructQuotedTweet(
             } else {
                 mediaElement.src = getPreferredVideoUrl(m.video_info.variants);
             }
+            mediaElement.style.setProperty(
+                "--media-ratio",
+                `${m.original_info.width} / ${m.original_info.height}`
+            );
             mediaElement.classList.add(
                 "tweet-media-element",
                 "tweet-media-element-quote"
@@ -385,6 +420,13 @@ async function constructQuotedTweet(
             { className: "tweet-media-quote" },
             mediaMap
         );
+        if (useMediaCarousel(t.quoted_status)) {
+            mediaElement = wrapMediaCarousel(
+                mediaElement,
+                mediaMap.length,
+                "tweet-media-carousel-quote"
+            );
+        }
     }
 
     const rootAHref = elNew(
@@ -550,7 +592,7 @@ async function constructTweet(t, tweetConstructorArgs, options = {}) {
             },
             [timeElapsed(tweetTimestamp)]
         ),
-        location.pathname.split("?")[0].split("#")[0] === "/i/bookmarks"
+        ["/i/bookmarks", "/i/history", "/i/history/bookmarks"].includes(location.pathname)
             ? elNew(
                   "span",
                   {
@@ -775,27 +817,7 @@ async function constructTweet(t, tweetConstructorArgs, options = {}) {
         ]);
         extended_media_nodes = [
             useMediaCarousel(t)
-                ? elNew("div", { class: "tweet-media-carousel" }, [
-                      tweetMediaNode,
-                      elNew("button", {
-                          class: "tweet-media-carousel-arrow tweet-media-carousel-prev",
-                          type: "button",
-                          hidden: true,
-                      }),
-                      elNew("button", {
-                          class: "tweet-media-carousel-arrow tweet-media-carousel-next",
-                          type: "button",
-                      }),
-                      elNew(
-                          "div",
-                          { class: "tweet-media-carousel-dots" },
-                          t.extended_entities.media.map((m, i) =>
-                              elNew("span", {
-                                  class: i === 0 ? "tweet-media-carousel-dot-active" : "",
-                              })
-                          )
-                      ),
-                  ])
+                ? wrapMediaCarousel(tweetMediaNode, t.extended_entities.media.length)
                 : tweetMediaNode,
             gifControl,
             videoControls,
@@ -1295,89 +1317,143 @@ async function constructTweet(t, tweetConstructorArgs, options = {}) {
     interactionArray.push(
         elNew("span", { class: ["tweet-button", "tweet-interact-more"] })
     );
-    // XXX: Figure out if we can/should use structuredClone
+    const isOwnTweet = t.user.id_str === user.id_str;
+    const media = t.extended_entities ? t.extended_entities.media : [];
+    const gifs = media.filter((m) => m.type === "animated_gif");
+    const item = (cls, text, attrs = {}) =>
+        elNew("span", { class: [`tweet-interact-more-menu-${cls}`], ...attrs }, text);
+
     var dropDownMoreInteractionsArray = [
-        elNew(
-            "span",
-            { class: ["tweet-interact-more-menu-separate"] },
-            LOC.separate_text.message
-        ),
-        elNew(
-            "span",
-            { class: ["tweet-interact-more-menu-copy"] },
-            LOC.copy_link.message
-        ),
-        elNew(
-            "span",
-            { class: ["tweet-interact-more-menu-embed"] },
-            LOC.embed_tweet.message
-        ),
-        navigator.canShare
-            ? elNew(
-                  "span",
-                  { class: ["tweet-interact-more-menu-share"] },
-                  LOC.share_tweet.message
-              )
-            : null,
-        elNew(
-            "span",
-            { class: ["tweet-interact-more-menu-share-dms"] },
-            LOC.share_tweet_in_dms.message
-        ),
-        elNew(
-            "span",
-            { class: ["tweet-interact-more-menu-newtwitter"] },
-            LOC.open_tweet_newtwitter.message
-        ),
+        item("separate", LOC.separate_text.message),
+        item("copy", LOC.copy_link.message),
+        getTweetPlainText(t) ? item("copy-text", LOC.copy_text.message) : null,
+        navigator.canShare ? item("share", LOC.share_tweet.message) : null,
+        item("share-dms", LOC.share_tweet_in_dms.message),
     ];
-    if (t.user.id_str === user.id_str) {
-        dropDownMoreInteractionsArray.push(elNew("hr"));
+    if (media.length > 0) {
         dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                { class: ["tweet-interact-more-menu-analytics"] },
-                LOC.tweet_analytics.message
+            item("download", LOC.download_media.message)
+        );
+    }
+    if (media.length === 1 && gifs.length === 1) {
+        dropDownMoreInteractionsArray.push(
+            item("download-gif", LOC.download_gif.message, {
+                dataset: { gifno: "1" },
+            })
+        );
+    } else if (media.length > 1) {
+        dropDownMoreInteractionsArray.push(
+            ...gifs.map((m, i) =>
+                item("download-gif", `${LOC.download_gif.message} (#${i + 1})`, {
+                    dataset: { gifno: i + 1 },
+                })
             )
         );
+    }
+    dropDownMoreInteractionsArray.push(elNew("hr"));
+
+    if (!location.pathname.startsWith("/i/bookmarks") && !location.pathname.startsWith("/i/history")) {
         dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                { class: ["tweet-interact-more-menu-delete"] },
-                LOC.delete_tweet.message
+            item(
+                "bookmark",
+                t.bookmarked
+                    ? LOC.remove_bookmark.message
+                    : LOC.bookmark_tweet.message
             )
         );
+    }
+    dropDownMoreInteractionsArray.push(
+        item(
+            "mute",
+            t.conversation_muted
+                ? LOC.unmute_convo.message
+                : LOC.mute_convo.message
+        )
+    );
+    if (
+        t.conversation_id_str &&
+        tweetStorage[t.conversation_id_str] &&
+        tweetStorage[t.conversation_id_str].user.id_str === user.id_str &&
+        !isOwnTweet
+    ) {
+        dropDownMoreInteractionsArray.push(
+            item(
+                "hide",
+                t.moderated ? LOC.unhide_tweet.message : LOC.hide_tweet.message
+            )
+        );
+    }
+    if (t.feedback) {
+        dropDownMoreInteractionsArray.push(
+            ...t.feedback.map((f, i) =>
+                item(
+                    "feedback",
+                    [f.prompt ? f.prompt : LOC.topic_not_interested.message],
+                    { dataset: { index: i } }
+                )
+            )
+        );
+    }
+    dropDownMoreInteractionsArray.push(elNew("hr"));
+
+    if (isOwnTweet) {
         if (
             typeof pageUser !== "undefined" &&
             pageUser.id_str === user.id_str
         ) {
             dropDownMoreInteractionsArray.push(
-                elNew(
-                    "span",
-                    { class: ["tweet-interact-more-menu-pin"] },
+                item(
+                    "pin",
                     pinnedTweet && pinnedTweet.id_str === t.id_str
                         ? LOC.unpin_tweet.message
                         : LOC.pin_tweet.message
                 )
             );
         }
-    }
-    if (
-        t.conversation_id_str &&
-        tweetStorage[t.conversation_id_str] &&
-        tweetStorage[t.conversation_id_str].user.id_str === user.id_str &&
-        t.user.id_str !== user.id_str
-    ) {
         dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                { class: ["tweet-interact-more-menu-hide"] },
-                t.moderated ? LOC.unhide_tweet.message : LOC.hide_tweet.message
-            )
+            item("analytics", LOC.tweet_analytics.message),
+            item("delete", LOC.delete_tweet.message)
+        );
+    } else {
+        dropDownMoreInteractionsArray.push(
+            item("lists-action", LOC.from_list.message)
+        );
+        if (!options.mainTweet) {
+            dropDownMoreInteractionsArray.push(
+                item(
+                    "follow",
+                    [
+                        t.user.following
+                            ? tweetConstructorArgs.unfollowUserText
+                            : tweetConstructorArgs.followUserText,
+                    ],
+                    { hidden: t.user.blocking ? true : false }
+                )
+            );
+        }
+        dropDownMoreInteractionsArray.push(
+            item("mute-user", [
+                (t.user.muting
+                    ? LOC.unmute_user.message
+                    : LOC.mute_user.message
+                ).replace("$SCREEN_NAME$", t.user.screen_name),
+            ]),
+            item("block", [
+                t.user.blocking
+                    ? tweetConstructorArgs.unblockUserText
+                    : tweetConstructorArgs.blockUserText,
+            ])
         );
     }
+    dropDownMoreInteractionsArray.push(elNew("hr"));
+
+    dropDownMoreInteractionsArray.push(
+        item("refresh", LOC.refresh_tweet.message),
+        item("newtwitter", LOC.open_tweet_newtwitter.message)
+    );
     if (t.hasModeratedReplies) {
         dropDownMoreInteractionsArray.push(
-            elNew("span", { class: ["tweet-interact-more-menu-hidden"] }, [
+            item("hidden", [
                 elNew(
                     "a",
                     {
@@ -1389,182 +1465,14 @@ async function constructTweet(t, tweetConstructorArgs, options = {}) {
             ])
         );
     }
-    dropDownMoreInteractionsArray.push(elNew("hr"));
-    if (t.user.id_str !== user.id_str) {
-        if (!options.mainTweet) {
-            dropDownMoreInteractionsArray.push(
-                elNew(
-                    "span",
-                    {
-                        class: ["tweet-interact-more-menu-follow"],
-                        hidden: t.user.blocking ? true : false,
-                    },
-                    [
-                        t.user.following
-                            ? tweetConstructorArgs.unfollowUserText
-                            : tweetConstructorArgs.followUserText,
-                    ]
-                )
-            );
-        }
-        dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                {
-                    class: ["tweet-interact-more-menu-block"],
-                },
-                [
-                    t.user.blocking
-                        ? tweetConstructorArgs.unblockUserText
-                        : tweetConstructorArgs.blockUserText,
-                ]
-            )
-        );
-        dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                {
-                    class: ["tweet-interact-more-menu-mute-user"],
-                },
-                [
-                    t.user.muting
-                        ? LOC.unmute_user.message.replace(
-                              "$SCREEN_NAME$",
-                              t.user.screen_name
-                          )
-                        : LOC.mute_user.message.replace(
-                              "$SCREEN_NAME$",
-                              t.user.screen_name
-                          ),
-                ]
-            )
-        );
-        dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                {
-                    class: ["tweet-interact-more-menu-lists-action"],
-                },
-                LOC.from_list.message
-            )
-        );
-    }
-    if (!location.pathname.startsWith("/i/bookmarks")) {
-        dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                {
-                    class: ["tweet-interact-more-menu-bookmark"],
-                },
-                t.bookmarked
-                    ? LOC.remove_bookmark.message
-                    : LOC.bookmark_tweet.message
-            )
-        );
-    }
     dropDownMoreInteractionsArray.push(
-        elNew(
-            "span",
-            {
-                class: ["tweet-interact-more-menu-mute"],
-            },
-            t.conversation_muted
-                ? LOC.unmute_convo.message
-                : LOC.mute_convo.message
-        )
+        item("embed", LOC.embed_tweet.message)
     );
-    dropDownMoreInteractionsArray.push(elNew("hr"));
-    if (t.feedback) {
-        dropDownMoreInteractionsArray.push(
-            ...t.feedback.map((f, i) => {
-                return elNew(
-                    "span",
-                    {
-                        class: ["tweet-interact-more-menu-feedback"],
-                        dataset: { index: i },
-                    },
-                    [f.prompt ? f.prompt : LOC.topic_not_interested.message]
-                );
-            })
-        );
-    }
-    dropDownMoreInteractionsArray.push(
-        elNew(
-            "span",
-            {
-                class: ["tweet-interact-more-menu-refresh"],
-            },
-            LOC.refresh_tweet.message
-        )
-    );
-    if (
-        t.extended_entities &&
-        t.extended_entities.media.length === 1 &&
-        t.extended_entities.media[0].type === "animated_gif"
-    ) {
-        dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                {
-                    class: ["tweet-interact-more-menu-download-gif"],
-                    dataset: { gifno: "1" },
-                },
-                LOC.download_gif.message
-            )
-        );
-    }
-    if (t.extended_entities && t.extended_entities.media.length > 1) {
-        dropDownMoreInteractionsArray.push(
-            ...t.extended_entities.media
-                .filter((m) => m.type === "animated_gif")
-                .map((m, i) =>
-                    elNew(
-                        "span",
-                        {
-                            class: ["tweet-interact-more-menu-download-gif"],
-                            dataset: { gifno: i + 1 },
-                        },
-                        `${LOC.download_gif.message} (#${i + 1})`
-                    )
-                )
-        );
-    }
-    if (t.extended_entities && t.extended_entities.media.length > 0) {
-        dropDownMoreInteractionsArray.push(
-            elNew(
-                "span",
-                {
-                    class: ["tweet-interact-more-menu-download"],
-                },
-                `${LOC.download_media.message}`
-            )
-        );
-    }
     if (vars.developerMode) {
         dropDownMoreInteractionsArray.push(
-            ...[
-                elNew(
-                    "span",
-                    {
-                        class: ["tweet-interact-more-menu-copy-user-id"],
-                    },
-                    LOC.copy_user_id.message
-                ),
-                elNew(
-                    "span",
-                    {
-                        class: ["tweet-interact-more-menu-copy-tweet-id"],
-                    },
-                    LOC.copy_tweet_id.message
-                ),
-                elNew(
-                    "span",
-                    {
-                        class: ["tweet-interact-more-menu-log"],
-                    },
-                    "Log tweet object"
-                ),
-            ]
+            item("copy-user-id", LOC.copy_user_id.message),
+            item("copy-tweet-id", LOC.copy_tweet_id.message),
+            item("log", "Log tweet object")
         );
     }
 

@@ -1190,7 +1190,8 @@ class TweetViewer {
     }
     // what dumbfuck thought having 2 almost identical functions was a good idea (me)
     async appendTweet(t, timelineContainer, options = {}) {
-        if (this.seenReplies.includes(t.id_str)) return;
+        if (!options.ignoreSeen && this.seenReplies.includes(t.id_str))
+            return;
 
         // verification
         if (t.user.ext_verified_type) {
@@ -1230,7 +1231,7 @@ class TweetViewer {
             }
         }
         this.tweets.push(["tweet", t, options]);
-        this.seenReplies.push(t.id_str);
+        if (!options.ignoreSeen) this.seenReplies.push(t.id_str);
         const tweet = document.createElement("div");
         tweet.tweet = t;
         t.options = options;
@@ -1608,27 +1609,9 @@ class TweetViewer {
                                         <div class="tweet-media">
                                             ${renderMedia(t)}
                                         </div>
-                                        <button
-                                            type="button"
-                                            class="tweet-media-carousel-arrow tweet-media-carousel-prev"
-                                            hidden
-                                        ></button>
-                                        <button
-                                            type="button"
-                                            class="tweet-media-carousel-arrow tweet-media-carousel-next"
-                                        ></button>
-                                        <div class="tweet-media-carousel-dots">
-                                            ${t.extended_entities.media
-                                                .map(
-                                                    (m, i) =>
-                                                        `<span${
-                                                            i === 0
-                                                                ? ' class="tweet-media-carousel-dot-active"'
-                                                                : ""
-                                                        }></span>`
-                                                )
-                                                .join("")}
-                                        </div>
+                                        ${mediaCarouselControlsHTML(
+                                            t.extended_entities.media.length
+                                        )}
                                     </div>
                                 `
                               : html`
@@ -1820,6 +1803,9 @@ class TweetViewer {
                               ${t.quoted_status.extended_entities &&
                               t.quoted_status.extended_entities.media
                                   ? html`
+                                        ${useMediaCarousel(t.quoted_status)
+                                            ? '<div class="tweet-media-carousel tweet-media-carousel-quote">'
+                                            : ""}
                                         <div class="tweet-media-quote">
                                             ${t.quoted_status.extended_entities.media
                                                 .map(
@@ -1862,7 +1848,11 @@ class TweetViewer {
                                                                 m.original_info
                                                                     .height
                                                             )[1]
-                                                        }" loading="lazy" ${
+                                                        }" loading="lazy" style="--media-ratio: ${
+                                                            m.original_info.width
+                                                        } / ${
+                                                            m.original_info.height
+                                                        }" ${
                                                             m.type === "video"
                                                                 ? "disableRemotePlayback controls"
                                                                 : ""
@@ -1928,6 +1918,13 @@ class TweetViewer {
                                                 )
                                                 .join("\n")}
                                         </div>
+                                        ${useMediaCarousel(t.quoted_status)
+                                            ? mediaCarouselControlsHTML(
+                                                  t.quoted_status
+                                                      .extended_entities.media
+                                                      .length
+                                              ) + "</div>"
+                                            : ""}
                                     `
                                   : ""}
                               ${!isQuoteMatchingLanguage
@@ -2211,104 +2208,22 @@ class TweetViewer {
                         <span class="tweet-interact-more-menu-copy"
                             >${LOC.copy_link.message}</span
                         >
-                        <span class="tweet-interact-more-menu-embed"
-                            >${LOC.embed_tweet.message}</span
-                        >
+                        ${getTweetPlainText(t)
+                            ? html`<span
+                                  class="tweet-interact-more-menu-copy-text"
+                                  >${LOC.copy_text.message}</span
+                              >`
+                            : ""}
                         ${navigator.canShare
                             ? `<span class="tweet-interact-more-menu-share">${LOC.share_tweet.message}</span>`
                             : ""}
                         <span class="tweet-interact-more-menu-share-dms"
                             >${LOC.share_tweet_in_dms.message}</span
                         >
-                        <span class="tweet-interact-more-menu-newtwitter"
-                            >${LOC.open_tweet_newtwitter.message}</span
-                        >
-                        ${t.user.id_str === user.id_str
-                            ? html`
-                                  <hr />
-                                  <span
-                                      class="tweet-interact-more-menu-analytics"
-                                      >${LOC.tweet_analytics.message}</span
-                                  >
-                                  <span class="tweet-interact-more-menu-delete"
-                                      >${LOC.delete_tweet.message}</span
-                                  >
-                              `
+                        ${t.extended_entities &&
+                        t.extended_entities.media.length > 0
+                            ? `<span class="tweet-interact-more-menu-download">${LOC.download_media.message}</span>`
                             : ``}
-                        ${t.conversation_id_str &&
-                        tweetStorage[t.conversation_id_str] &&
-                        tweetStorage[t.conversation_id_str].user.id_str ===
-                            user.id_str &&
-                        t.user.id_str !== user.id_str
-                            ? html`
-                                  <span class="tweet-interact-more-menu-hide"
-                                      >${t.moderated
-                                          ? LOC.unhide_tweet.message
-                                          : LOC.hide_tweet.message}</span
-                                  >
-                              `
-                            : ""}
-                        ${t.hasModeratedReplies
-                            ? html`
-                                  <span class="tweet-interact-more-menu-hidden"
-                                      ><a
-                                          target="_blank"
-                                          href="/${t.user
-                                              .screen_name}/status/${t.id_str}/hidden?newtwitter=true"
-                                          >${LOC.see_hidden_replies.message}</a
-                                      ></span
-                                  >
-                              `
-                            : ""}
-                        <hr />
-                        ${t.user.id_str !== user.id_str && !options.mainTweet
-                            ? html`
-                                  <span
-                                      class="tweet-interact-more-menu-follow"
-                                      ${t.user.blocking ? " hidden" : ""}
-                                      >${t.user.following
-                                          ? unfollowUserText
-                                          : followUserText}</span
-                                  >
-                              `
-                            : ""}
-                        ${t.user.id_str !== user.id_str
-                            ? html`
-                                  <span class="tweet-interact-more-menu-block"
-                                      >${t.user.blocking
-                                          ? unblockUserText
-                                          : blockUserText}</span
-                                  >
-                                  <span
-                                      class="tweet-interact-more-menu-mute-user"
-                                      >${t.user.muting
-                                          ? LOC.unmute_user.message.replace(
-                                                "$SCREEN_NAME$",
-                                                t.user.screen_name
-                                            )
-                                          : LOC.mute_user.message.replace(
-                                                "$SCREEN_NAME$",
-                                                t.user.screen_name
-                                            )}</span
-                                  >
-                                  <span
-                                      class="tweet-interact-more-menu-lists-action"
-                                      >${LOC.from_list.message}</span
-                                  >
-                              `
-                            : ""}
-                        <span class="tweet-interact-more-menu-bookmark"
-                            >${LOC.bookmark_tweet.message}</span
-                        >
-                        <span class="tweet-interact-more-menu-mute"
-                            >${t.conversation_muted
-                                ? LOC.unmute_convo.message
-                                : LOC.mute_convo.message}</span
-                        >
-                        <hr />
-                        <span class="tweet-interact-more-menu-refresh"
-                            >${LOC.refresh_tweet.message}</span
-                        >
                         ${t.extended_entities &&
                         t.extended_entities.media.length === 1 &&
                         t.extended_entities.media[0].type === "animated_gif"
@@ -2333,13 +2248,99 @@ class TweetViewer {
                                   )
                                   .join("\n")
                             : ""}
-                        ${t.extended_entities &&
-                        t.extended_entities.media.length > 0
-                            ? `<span class="tweet-interact-more-menu-download">${LOC.download_media.message}</span>`
-                            : ``}
+                        <hr />
+                        <span class="tweet-interact-more-menu-bookmark"
+                            >${LOC.bookmark_tweet.message}</span
+                        >
+                        <span class="tweet-interact-more-menu-mute"
+                            >${t.conversation_muted
+                                ? LOC.unmute_convo.message
+                                : LOC.mute_convo.message}</span
+                        >
+                        ${t.conversation_id_str &&
+                        tweetStorage[t.conversation_id_str] &&
+                        tweetStorage[t.conversation_id_str].user.id_str ===
+                            user.id_str &&
+                        t.user.id_str !== user.id_str
+                            ? html`
+                                  <span class="tweet-interact-more-menu-hide"
+                                      >${t.moderated
+                                          ? LOC.unhide_tweet.message
+                                          : LOC.hide_tweet.message}</span
+                                  >
+                              `
+                            : ""}
+                        <hr />
+                        ${t.user.id_str === user.id_str
+                            ? html`
+                                  <span
+                                      class="tweet-interact-more-menu-analytics"
+                                      >${LOC.tweet_analytics.message}</span
+                                  >
+                                  <span class="tweet-interact-more-menu-delete"
+                                      >${LOC.delete_tweet.message}</span
+                                  >
+                              `
+                            : html`
+                                  <span
+                                      class="tweet-interact-more-menu-lists-action"
+                                      >${LOC.from_list.message}</span
+                                  >
+                                  ${!options.mainTweet
+                                      ? html`
+                                            <span
+                                                class="tweet-interact-more-menu-follow"
+                                                ${t.user.blocking
+                                                    ? " hidden"
+                                                    : ""}
+                                                >${t.user.following
+                                                    ? unfollowUserText
+                                                    : followUserText}</span
+                                            >
+                                        `
+                                      : ""}
+                                  <span
+                                      class="tweet-interact-more-menu-mute-user"
+                                      >${t.user.muting
+                                          ? LOC.unmute_user.message.replace(
+                                                "$SCREEN_NAME$",
+                                                t.user.screen_name
+                                            )
+                                          : LOC.mute_user.message.replace(
+                                                "$SCREEN_NAME$",
+                                                t.user.screen_name
+                                            )}</span
+                                  >
+                                  <span class="tweet-interact-more-menu-block"
+                                      >${t.user.blocking
+                                          ? unblockUserText
+                                          : blockUserText}</span
+                                  >
+                              `}
+                        <hr />
+                        <span class="tweet-interact-more-menu-refresh"
+                            >${LOC.refresh_tweet.message}</span
+                        >
+                        <span class="tweet-interact-more-menu-newtwitter"
+                            >${LOC.open_tweet_newtwitter.message}</span
+                        >
+                        ${t.hasModeratedReplies
+                            ? html`
+                                  <span class="tweet-interact-more-menu-hidden"
+                                      ><a
+                                          target="_blank"
+                                          href="/${t.user
+                                              .screen_name}/status/${t.id_str}/hidden?newtwitter=true"
+                                          >${LOC.see_hidden_replies.message}</a
+                                      ></span
+                                  >
+                              `
+                            : ""}
+                        <span class="tweet-interact-more-menu-embed"
+                            >${LOC.embed_tweet.message}</span
+                        >
                         ${vars.developerMode
                             ? html`
-                                  <hr />
                                   <span
                                       class="tweet-interact-more-menu-copy-user-id"
                                       >${LOC.copy_user_id.message}</span
@@ -2472,20 +2473,11 @@ class TweetViewer {
             "tweet-media-video-overlay"
         )[0];
         if (vidOverlay) {
-            vidOverlay.addEventListener("click", async () => {
+            vidOverlay.addEventListener("click", () => {
                 let vid = Array.from(
                     tweet.getElementsByClassName("tweet-media")[0].children
                 ).filter((e) => e.tagName === "VIDEO")[0];
-                try {
-                    let res = await fetch(vid.currentSrc);
-                    if (!res.headers.get("content-length")) await sleep(1000);
-                } catch (e) {
-                    console.error(e);
-                }
-                vid.play();
-                vid.controls = true;
-                vid.classList.remove("tweet-media-element-censor");
-                vidOverlay.style.display = "none";
+                playVideoFromOverlay(vid, vidOverlay);
             });
         }
         if (videos) {
@@ -3074,97 +3066,8 @@ class TweetViewer {
 
         // Lists
         if (tweetInteractMoreMenuListsAction)
-            tweetInteractMoreMenuListsAction.addEventListener(
-                "click",
-                async () => {
-                    createModal(`
-                <h1 class="cool-header">${LOC.from_list.message}</h1>
-                <div id="modal-lists"></div>
-            `);
-                    let lists = await API.list.getOwnerships(
-                        user.id_str,
-                        t.user.id_str
-                    );
-                    let container = document.getElementById("modal-lists");
-                    for (let i in lists) {
-                        let l = lists[i];
-                        let listElement = document.createElement("div");
-                        listElement.classList.add("list-item");
-                        listElement.innerHTML = html`
-                            <div style="display:inline-block;">
-                                <a
-                                    href="/i/lists/${l.id_str}"
-                                    class="following-item-link"
-                                >
-                                    <img
-                                        style="object-fit: cover;"
-                                        src="${l.custom_banner_media
-                                            ? l.custom_banner_media.media_info
-                                                  .original_img_url
-                                            : l.default_banner_media.media_info
-                                                  .original_img_url}"
-                                        alt="${l.name}"
-                                        class="following-item-avatar tweet-avatar"
-                                        width="48"
-                                        height="48"
-                                    />
-                                    <div
-                                        class="following-item-text"
-                                        style="position: relative;bottom: 12px;"
-                                    >
-                                        <span
-                                            class="tweet-header-name following-item-name"
-                                            style="font-size: 18px;"
-                                            >${escapeHTML(l.name)}</span
-                                        ><br />
-                                        <span
-                                            style="color:var(--darker-gray);font-size:14px;margin-top:2px"
-                                            >${l.description
-                                                ? escapeHTML(
-                                                      l.description
-                                                  ).slice(0, 52)
-                                                : LOC.no_description
-                                                      .message}</span
-                                        >
-                                    </div>
-                                </a>
-                            </div>
-                            <div
-                                style="display:inline-block;float: right;margin-top: 5px;"
-                            >
-                                <button class="nice-button">
-                                    ${l.is_member
-                                        ? LOC.remove.message
-                                        : LOC.add.message}
-                                </button>
-                            </div>
-                        `;
-                        container.appendChild(listElement);
-                        listElement
-                            .getElementsByClassName("nice-button")[0]
-                            .addEventListener("click", async () => {
-                                if (l.is_member) {
-                                    await API.list.removeMember(
-                                        l.id_str,
-                                        t.user.id_str
-                                    );
-                                    l.is_member = false;
-                                    listElement.getElementsByClassName(
-                                        "nice-button"
-                                    )[0].innerText = LOC.add.message;
-                                } else {
-                                    await API.list.addMember(
-                                        l.id_str,
-                                        t.user.id_str
-                                    );
-                                    l.is_member = true;
-                                    listElement.getElementsByClassName(
-                                        "nice-button"
-                                    )[0].innerText = LOC.remove.message;
-                                }
-                            });
-                    }
-                }
+            tweetInteractMoreMenuListsAction.addEventListener("click", () =>
+                openListsModal(t.user.id_str)
             );
 
         // moderating tweets
@@ -4412,6 +4315,13 @@ class TweetViewer {
                 `https://${vars.copyLinksAs}/${t.user.screen_name}/status/${t.id_str}`
             );
         });
+        const tweetInteractMoreMenuCopyText = tweet.getElementsByClassName(
+            "tweet-interact-more-menu-copy-text"
+        )[0];
+        if (tweetInteractMoreMenuCopyText)
+            tweetInteractMoreMenuCopyText.addEventListener("click", () => {
+                navigator.clipboard.writeText(getTweetPlainText(t));
+            });
         if (tweetInteractMoreMenuCopyTweetId)
             tweetInteractMoreMenuCopyTweetId.addEventListener("click", () => {
                 navigator.clipboard.writeText(t.id_str);
@@ -4568,63 +4478,9 @@ class TweetViewer {
                 () => {}
             );
         });
-        tweetInteractMoreMenuRefresh.addEventListener("click", async () => {
-            let tweetData;
-            try {
-                tweetData = await API.tweet.getV2(t.id_str);
-            } catch (e) {
-                console.error(e);
-                return;
-            }
-            if (!tweetData) {
-                return;
-            }
-            if (
-                tweetInteractFavorite.className.includes(
-                    "tweet-interact-favorited"
-                ) &&
-                !tweetData.favorited
-            ) {
-                tweetInteractFavorite.classList.remove(
-                    "tweet-interact-favorited"
-                );
-            }
-            if (
-                tweetInteractRetweet.className.includes(
-                    "tweet-interact-retweeted"
-                ) &&
-                !tweetData.retweeted
-            ) {
-                tweetInteractRetweet.classList.remove(
-                    "tweet-interact-retweeted"
-                );
-            }
-            if (
-                !tweetInteractFavorite.className.includes(
-                    "tweet-interact-favorited"
-                ) &&
-                tweetData.favorited
-            ) {
-                tweetInteractFavorite.classList.add("tweet-interact-favorited");
-            }
-            if (
-                !tweetInteractRetweet.className.includes(
-                    "tweet-interact-retweeted"
-                ) &&
-                tweetData.retweeted
-            ) {
-                tweetInteractRetweet.classList.add("tweet-interact-retweeted");
-            }
-            if (!options.mainTweet) {
-                tweetInteractFavorite.innerText = tweetData.favorite_count;
-                tweetInteractRetweet.innerText = tweetData.retweet_count;
-                tweetInteractReply.innerText = tweetData.reply_count;
-            }
-            chrome.storage.local.set(
-                { tweetReplies: {}, tweetDetails: {} },
-                () => {}
-            );
-        });
+        tweetInteractMoreMenuRefresh.addEventListener("click", () =>
+            refreshTweet(t, tweet, (...args) => this.appendTweet(...args), this.tweets)
+        );
         let downloading = false;
         const downloadMedia = () => {
             if (downloading) return;
@@ -4710,6 +4566,10 @@ class TweetViewer {
                     downloadTweetGif(t, parseInt(e.target.dataset.gifno), tweet)
                 )
             );
+        }
+
+        if (options.noInsert) {
+            return tweet;
         }
 
         if (options.after) {

@@ -19,7 +19,7 @@ let pages = [
     },
     {
         name: "bookmarks",
-        paths: ["/i/bookmarks"],
+        paths: ["/i/bookmarks", "/i/history", "/i/history/bookmarks"],
         activeMenu: "pin-bookmarks",
     },
     {

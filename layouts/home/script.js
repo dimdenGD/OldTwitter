@@ -155,6 +155,10 @@ async function updateTimeline(mode = 'rewrite') {
     if(mode === 'prepend') {
         args.push(cursorTop);
     }
+    if(fn === API.timeline.getAlgorithmicalV2) {
+        args[2] = pendingSeenTweetIds;
+        pendingSeenTweetIds = [];
+    }
 
     let [tl, s] = await Promise.allSettled([fn(...args), API.account.getSettings()]);
     if(!tl.value) {
@@ -480,7 +484,10 @@ setTimeout(async () => {
                 cursor: cursorBottom
             });
             else switch(vars.timelineType) {
-                case 'algo': tl = await API.timeline.getAlgorithmicalV2(cursorBottom, 50); break;
+                case 'algo':
+                    tl = await API.timeline.getAlgorithmicalV2(cursorBottom, 50, pendingSeenTweetIds);
+                    pendingSeenTweetIds = [];
+                    break;
                 case 'popular-from-follows': tl = await API.timeline.getPopularFromFollows(cursorBottom, 50); break;
                 default: tl = await API.timeline.getChronologicalV2(cursorBottom); break;
             }

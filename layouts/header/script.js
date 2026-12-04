@@ -22,6 +22,7 @@ let notificationsOpened = false, inboxOpened = false;
 let isDarkModeEnabled = typeof vars !== 'undefined' ? (vars.darkMode || (vars.timeMode && isDark())) : false;
 let activeTweet;
 let seenAlgoTweets = [], algoTweetsChanged = false;
+let pendingSeenTweetIds = [];
 let tweetUrlToShareInDMs = null;
 let legacyReactionKeys = {
     'agree': '👍',
@@ -1824,7 +1825,10 @@ let userDataFunction = async user => {
                     </div>
                 </div>
             </div>
-        `, "navbar-new-tweet-modal");
+        `, "navbar-new-tweet-modal", undefined, undefined, () => {
+            if(!newTweetText.value.trim() && !mediaToUpload.length && !pollToUpload) return true;
+            return confirm(LOC.discard_tweet_sure.message);
+        });
         const newTweet = modal.getElementsByClassName('navbar-new-tweet-container')[0];
         const newTweetText = modal.getElementsByClassName('navbar-new-tweet-text')[0];
         const newTweetChar = modal.getElementsByClassName('navbar-new-tweet-char')[0];
@@ -2851,17 +2855,15 @@ let userDataFunction = async user => {
         if(!activeTweet || (newActiveTweet && activeTweet.dataset.tweetId !== newActiveTweet.dataset.tweetId)) {
             if(activeTweet) {
                 activeTweet.classList.remove('tweet-active');
-                let video = activeTweet.querySelector('.tweet-media > video[controls]');
-                let qvideo = activeTweet.querySelector('.tweet-media-quote > video[controls]');
                 if(!vars.dontPauseVideos) {
-                    if(video) {
+                    let videos = activeTweet.querySelectorAll('.tweet-media > video[controls], .tweet-media-quote > video[controls], video.tweet-media-video-loading');
+                    for(let video of videos) {
+                        video.cancelPlay = true;
                         video.pause();
-                    }
-                    if(qvideo) {
-                        qvideo.pause();
                     }
                 }
                 if(activeTweet.tweet && activeTweet.tweet.algo) {
+                    if(!pendingSeenTweetIds.includes(activeTweet.tweet.id_str)) pendingSeenTweetIds.push(activeTweet.tweet.id_str);
                     if(!seenAlgoTweets.includes(activeTweet.tweet.id_str)) seenAlgoTweets.push(activeTweet.tweet.id_str);
                     if(seenAlgoTweets.length > 100) {
                         seenAlgoTweets.shift();

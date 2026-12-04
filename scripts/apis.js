@@ -8,6 +8,20 @@ let hashflagStorage = {};
 let translateLimit = 0;
 let loadingNotifs;
 
+class RateLimitError extends Error {
+    constructor(response) {
+        super("Rate limit exceeded");
+        let reset = +response.headers.get("x-rate-limit-reset") * 1000;
+        this.reset = reset > Date.now() ? reset : Date.now() + 1000 * 60 * 15;
+    }
+}
+function isUsingDiffKey() {
+    return (
+        isFinite(+localStorage.hitRateLimit) &&
+        +localStorage.hitRateLimit > Date.now()
+    );
+}
+
 setInterval(() => {
     // clearing cache
     chrome.storage.local.set({ userUpdates: {} }, () => {});
@@ -568,6 +582,11 @@ function parseHomeTimeline(entries, data) {
                 if (tweet.feedback) {
                     tweet.feedbackMetadata =
                         e.content.feedbackInfo.feedbackMetadata;
+                    if (tweet.retweeted_status) {
+                        tweet.retweeted_status.feedback = tweet.feedback;
+                        tweet.retweeted_status.feedbackMetadata =
+                            tweet.feedbackMetadata;
+                    }
                 }
             }
             if (e.content.itemContent.socialContext) {
@@ -3198,6 +3217,17 @@ const API = {
                         credentials: "include",
                     }
                 ).then((r) => {
+                    if (r.status === 429) {
+                        if (typeof useDiffKey === "undefined") {
+                            localStorage.hitRateLimit =
+                                Date.now() + 1000 * 60 * 10;
+                            return API.user
+                                .getTweetsV2(id, cursor, replies, true)
+                                .then(resolve)
+                                .catch(reject);
+                        }
+                        return reject(new RateLimitError(r));
+                    }
                     r.text()
                         .then((data) => {
                             try {
@@ -3205,25 +3235,6 @@ const API = {
                             } catch (e) {
                                 console.error(e, data);
                                 if (String(e).includes("SyntaxError")) {
-                                    if (
-                                        String(e).includes(
-                                            "Rate limit exceeded"
-                                        )
-                                    ) {
-                                        let rateLimitReset =
-                                            r.headers.get("x-rate-limit-reset");
-                                        if (rateLimitReset) {
-                                            let date = new Date(
-                                                +rateLimitReset * 1000
-                                            );
-                                            let minutesLeft = Math.floor(
-                                                (date - Date.now()) / 1000 / 60
-                                            );
-                                            return reject(
-                                                `Rate limit exceeded, try again in ${minutesLeft} minutes.`
-                                            );
-                                        }
-                                    }
                                     return reject(data);
                                 } else {
                                     return reject(e);
@@ -3420,8 +3431,14 @@ const API = {
                         credentials: "include",
                     }
                 )
-                    .then((i) => i.json())
+                    .then((r) => {
+                        if (r.status !== 429) return r.json();
+                        if (isUsingDiffKey()) throw new RateLimitError(r);
+                        localStorage.hitRateLimit = Date.now() + 1000 * 60 * 10;
+                        API.user.getMediaTweets(id, cursor).then(resolve).catch(reject);
+                    })
                     .then((data) => {
+                        if (!data) return;
                         debugLog("user.getMediaTweets", "start", {
                             id,
                             cursor,
@@ -3804,8 +3821,14 @@ const API = {
                         credentials: "include",
                     }
                 )
-                    .then((i) => i.json())
+                    .then((r) => {
+                        if (r.status !== 429) return r.json();
+                        if (isUsingDiffKey()) throw new RateLimitError(r);
+                        localStorage.hitRateLimit = Date.now() + 1000 * 60 * 10;
+                        API.user.getFavorites(id, cursor).then(resolve).catch(reject);
+                    })
                     .then((data) => {
+                        if (!data) return;
                         debugLog("user.getFavorites", "start", {
                             id,
                             cursor,

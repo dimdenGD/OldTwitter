@@ -108,6 +108,7 @@ function updateUserData() {
             window.location.href = "/i/flow/login?newtwitter=true";
         }
         console.error(e);
+        document.getElementById('loading-box').hidden = true;
     });
 }
 function refreshFontSelectLabels(element, baselabel, fontname) {
@@ -1382,7 +1383,6 @@ setTimeout(async () => {
     updateUserData();
     renderDiscovery();
     renderTrends();
-    document.getElementById('loading-box').hidden = true;
     setInterval(updateUserData, 60000 * 3);
     setInterval(() => renderDiscovery(false), 60000 * 15);
     setInterval(renderTrends, 60000 * 5);

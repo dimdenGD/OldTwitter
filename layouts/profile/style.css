@@ -1472,6 +1472,11 @@ body.body-old-ui .user-item-btn.follow:before {
     margin-top: 25px;
     text-align: center;
 }
+.rate-limit-notice {
+    padding: 25px;
+    text-align: center;
+    color: var(--darker-gray);
+}
 @supports not (-moz-appearance:none) {
     #navbar-links a {
         padding-bottom: 17px !important;

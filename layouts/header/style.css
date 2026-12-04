@@ -1484,6 +1484,51 @@ span.tweet-body-text {
     margin-bottom: 5px
 }
 
+.lists-modal {
+    max-width: 500px;
+}
+.lists-modal-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+.lists-modal-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+    text-decoration: none !important;
+}
+.lists-modal-avatar {
+    flex: none;
+    object-fit: cover;
+    border-radius: 5px;
+}
+.lists-modal-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.lists-modal-name,
+.lists-modal-description {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.lists-modal-name {
+    font-size: 18px;
+    font-weight: bold;
+}
+.lists-modal-description {
+    color: var(--darker-gray);
+    font-size: 14px;
+}
+.lists-modal .nice-button {
+    flex: none;
+}
+
 .following-list,
 .followers-list {
     padding: 10px
@@ -1783,6 +1828,9 @@ span.tweet-body-text {
 
 .tweet-interact-more-menu-copy:before {
     content: "\f203"
+}
+.tweet-interact-more-menu-copy-text:before {
+    content: "\f199"
 }
 .tweet-interact-more-menu-separate:before {
     content: "\f183"
@@ -2262,6 +2310,23 @@ emoji-picker {
     fill: white;
     transition: 0.2s;
 }
+.tweet-media-video-overlay-loading .svg-play-path {
+    opacity: 0;
+}
+.tweet-media-video-overlay-loading .tweet-media-video-overlay-play,
+.tweet-media-video-overlay-loading:hover .tweet-media-video-overlay-play {
+    border-color: #1da1f2;
+    border-right-color: transparent;
+    animation: video-loading-spin 0.8s linear infinite;
+}
+@keyframes video-loading-spin {
+    from {
+        transform: translate(-50%, -50%) rotate(0deg);
+    }
+    to {
+        transform: translate(-50%, -50%) rotate(360deg);
+    }
+}
 .user-item-additional {
     color: var(--light-gray);
     font-size: 14px;
@@ -2339,7 +2404,8 @@ emoji-picker {
     max-width: min(500px, 100%);
     direction: ltr;
 }
-.tweet-media-carousel > .tweet-media {
+.tweet-media-carousel > .tweet-media,
+.tweet-media-carousel > .tweet-media-quote {
     position: static;
     right: auto;
     display: flex;
@@ -2352,16 +2418,20 @@ emoji-picker {
     scroll-padding-left: 5px;
     scrollbar-width: none;
 }
-.tweet-media-carousel > .tweet-media::-webkit-scrollbar {
+.tweet-media-carousel > .tweet-media::-webkit-scrollbar,
+.tweet-media-carousel > .tweet-media-quote::-webkit-scrollbar {
     display: none;
 }
-.tweet-media-carousel > .tweet-media > br {
+.tweet-media-carousel > .tweet-media > br,
+.tweet-media-carousel > .tweet-media-quote > br {
     display: none;
 }
 .tweet-media-carousel .tweet-media-element {
     flex: none;
     width: auto;
     height: var(--carousel-height);
+    aspect-ratio: var(--media-ratio);
+    object-fit: cover;
     max-width: 85%;
     max-height: none;
     scroll-snap-align: start;
@@ -2437,9 +2507,16 @@ emoji-picker {
 .tweet-media-carousel-dots > .tweet-media-carousel-dot-active {
     background: var(--link-color);
 }
+.tweet-media-carousel-quote {
+    --carousel-height: 250px;
+    right: 0;
+}
 @media screen and (max-width: 590px) {
     .tweet-media-carousel {
         --carousel-height: 250px;
+    }
+    .tweet-media-carousel-quote {
+        --carousel-height: 200px;
     }
 }
 
@@ -2993,6 +3070,9 @@ video::-internal-media-controls-overlay-cast-button {
         top: 4%;
         width: calc(100% - 43px);
         margin-bottom: 65px;
+    }
+    .lists-modal {
+        width: calc(100% - 42px);
     }
     .tweet-body:not(.tweet-body-main) {
         width: calc(100% - 80px);

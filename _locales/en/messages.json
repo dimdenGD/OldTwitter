@@ -677,5 +677,8 @@
     } },
     "outdated_version": { "message": "Your OldTwitter is outdated" },
     "update_before_reporting": { "message": "Update to latest version before reporting this." },
-    "unfollow_sure": { "message": "Are you sure you want to unfollow @$SCREEN_NAME$?", "placeholders": { "screen_name": { "content": "CoolPerson2000" } } }
+    "unfollow_sure": { "message": "Are you sure you want to unfollow @$SCREEN_NAME$?", "placeholders": { "screen_name": { "content": "CoolPerson2000" } } },
+    "copy_text": { "message": "Copy text" },
+    "rate_limited": { "message": "Rate limited for $MINUTES$ more minutes", "placeholders": { "minutes": { "content": "5" } } },
+    "discard_tweet_sure": { "message": "Discard this tweet?" }
 }

@@ -250,7 +250,7 @@ async function downloadTweetGif(t, gifNo, tweet) {
     }
 }
 
-function createModal(html, className, onclose, canclose) {
+function createModal(html, className, onclose, canclose, confirmClose) {
     let modal = document.createElement("div");
     modal.classList.add("modal");
     let modal_content = document.createElement("div");
@@ -291,13 +291,17 @@ function createModal(html, className, onclose, canclose) {
         }
     }
     modal.removeModal = removeModal;
+    function userClose() {
+        if (confirmClose && !confirmClose()) return;
+        removeModal();
+    }
     function escapeEvent(e) {
         if (document.querySelector(".viewer-in")) return;
         if (e.key === "Escape" || (e.altKey && e.keyCode === 78)) {
-            if (!canclose || canclose()) removeModal();
+            if (!canclose || canclose()) userClose();
         }
     }
-    close.addEventListener("click", removeModal);
+    close.addEventListener("click", userClose);
     let isHoldingMouseFromContent = false;
     modal_content.addEventListener("mousedown", () => {
         isHoldingMouseFromContent = true;
@@ -307,7 +311,7 @@ function createModal(html, className, onclose, canclose) {
     });
     modal.addEventListener("click", (e) => {
         if (e.target === modal && !isHoldingMouseFromContent) {
-            if (!canclose || canclose()) removeModal();
+            if (!canclose || canclose()) userClose();
         }
     });
     document.addEventListener("keydown", escapeEvent);
@@ -723,6 +727,151 @@ function escapeHTML(unsafe) {
         .replaceAll("'", "&apos;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;"));
+}
+
+function getTweetPlainText(t) {
+    let text = Array.from(t.full_text)
+        .slice(...(t.display_text_range || []))
+        .join("");
+    if (t.entities.urls) {
+        for (let u of t.entities.urls) text = text.replace(u.url, u.expanded_url);
+    }
+    if (t.entities.media) {
+        for (let m of t.entities.media) text = text.replace(m.url, "");
+    }
+    return text
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&")
+        .trim();
+}
+
+async function playVideoFromOverlay(vid, overlay) {
+    if (overlay.classList.contains("tweet-media-video-overlay-loading")) return;
+    overlay.classList.add("tweet-media-video-overlay-loading");
+    vid.classList.add("tweet-media-video-loading");
+    vid.cancelPlay = false;
+    let reset = () => {
+        overlay.classList.remove("tweet-media-video-overlay-loading");
+        vid.classList.remove("tweet-media-video-loading");
+    };
+    try {
+        let res = await fetch(vid.currentSrc); // weird problem with vids breaking cuz twitter sometimes doesnt send content-length
+        if (!res.headers.get("content-length")) await sleep(1000);
+    } catch (e) {
+        console.error(e);
+    }
+    if (vid.cancelPlay) return reset();
+    vid.addEventListener(
+        "playing",
+        () => {
+            reset();
+            vid.controls = true;
+            vid.classList.remove("tweet-media-element-censor");
+            overlay.style.display = "none";
+        },
+        { once: true }
+    );
+    vid.play().catch((e) => {
+        if (e.name !== "AbortError") console.error(e);
+        reset();
+    });
+}
+
+async function openListsModal(userId) {
+    let modal = createModal(
+        html`
+            <h1 class="cool-header">${LOC.from_list.message}</h1>
+            <div class="lists-modal-list"></div>
+        `,
+        "lists-modal"
+    );
+    let container = modal.querySelector(".lists-modal-list");
+    let lists = await API.list.getOwnerships(user.id_str, userId);
+    for (let l of lists) {
+        let banner = l.custom_banner_media || l.default_banner_media;
+        let listElement = document.createElement("div");
+        listElement.classList.add("lists-modal-item");
+        listElement.innerHTML = html`
+            <a href="/i/lists/${l.id_str}" class="lists-modal-link">
+                <img
+                    src="${banner.media_info.original_img_url}"
+                    alt="${l.name}"
+                    class="lists-modal-avatar"
+                    width="48"
+                    height="48"
+                />
+                <div class="lists-modal-text">
+                    <span class="lists-modal-name">${escapeHTML(l.name)}</span>
+                    <span class="lists-modal-description"
+                        >${l.description
+                            ? escapeHTML(l.description)
+                            : LOC.no_description.message}</span
+                    >
+                </div>
+            </a>
+            <button class="nice-button">
+                ${l.is_member ? LOC.remove.message : LOC.add.message}
+            </button>
+        `;
+        container.appendChild(listElement);
+        let button = listElement.querySelector(".nice-button");
+        button.addEventListener("click", async () => {
+            if (l.is_member) {
+                await API.list.removeMember(l.id_str, userId);
+                l.is_member = false;
+                button.innerText = LOC.add.message;
+            } else {
+                await API.list.addMember(l.id_str, userId);
+                l.is_member = true;
+                button.innerText = LOC.remove.message;
+            }
+        });
+    }
+}
+
+async function refreshTweet(t, tweet, render, tweetList) {
+    await new Promise((resolve) =>
+        chrome.storage.local.set({ tweetReplies: {}, tweetDetails: {} }, resolve)
+    );
+    let data;
+    try {
+        data = await API.tweet.getV2(t.id_str);
+    } catch (e) {
+        console.error(e);
+    }
+    if (!data) return toast.error(LOC.something_went_wrong.message);
+
+    let newT = { ...t, ...data };
+    let oldOptions = t.options || {};
+    let options = { ...oldOptions, noInsert: true, ignoreSeen: true };
+    let newTweet = await render(newT, tweet.parentElement, options);
+    if (!newTweet) return;
+    options.noInsert = oldOptions.noInsert;
+    options.ignoreSeen = oldOptions.ignoreSeen;
+
+    if (tweetList) {
+        let entry = tweetList.pop();
+        let i = tweetList.findIndex((e) => e[1] === t);
+        if (i !== -1) tweetList[i] = entry;
+        else tweetList.push(entry);
+    }
+
+    newTweet.classList.add(...tweet.classList);
+    newTweet.style.cssText = tweet.style.cssText + newTweet.style.cssText;
+    tweet.replaceWith(newTweet);
+    if (vars.enableTwemoji) twemoji.parse(newTweet);
+
+    tweetStorage[newT.id_str] = newT;
+    if (typeof timeline !== "undefined") {
+        timeline.data.forEach((item, i) => {
+            if (item.id_str === t.id_str) timeline.data[i] = newT;
+            else if (item.retweeted_status && item.retweeted_status.id_str === t.id_str)
+                item.retweeted_status = newT;
+        });
+    }
+    if (typeof fixTweetThreadLine !== "undefined")
+        setTimeout(fixTweetThreadLine, 100);
 }
 
 // pick a video/mp4 URL using saved preferred quality, highest quality, or data-saver lowest.
@@ -1160,19 +1309,10 @@ function generateCard(tweet, tweetElement, user) {
                 </svg>
             `;
             overlay.className = "tweet-media-video-overlay";
-            overlay.addEventListener("click", async (e) => {
+            overlay.addEventListener("click", (e) => {
                 e.preventDefault();
                 e.stopImmediatePropagation();
-                try {
-                    let res = await fetch(vid.currentSrc); // weird problem with vids breaking cuz twitter sometimes doesnt send content-length
-                    if (!res.headers.get("content-length")) await sleep(1000);
-                } catch (e) {
-                    console.error(e);
-                }
-                vid.play();
-                vid.controls = true;
-                vid.classList.remove("tweet-media-element-censor");
-                overlay.style.display = "none";
+                playVideoFromOverlay(vid, overlay);
             });
             let vid = document.createElement("video");
             let [w, h] = sizeFunctions[1](
@@ -2410,24 +2550,32 @@ const video_template = elNew("video", {
     className: "tweet-media-element",
 });
 
-document.addEventListener("click", (e) => {
-    const arrow = e.target.closest && e.target.closest(".tweet-media-carousel-arrow");
-    if (!arrow) return;
-    const scroller = arrow.parentElement.querySelector(".tweet-media");
-    const left = scroller.getBoundingClientRect().left + 5;
-    let offsets = Array.from(
-        scroller.querySelectorAll(".tweet-media-element"),
-        (el) => el.getBoundingClientRect().left - left
-    );
-    const offset = arrow.classList.contains("tweet-media-carousel-next")
-        ? offsets.find((o) => o > 5)
-        : offsets.reverse().find((o) => o < -5);
-    if (offset !== undefined) scroller.scrollBy({ left: offset, behavior: "smooth" });
-});
+const carouselScrollerSelector =
+    ".tweet-media-carousel > .tweet-media, .tweet-media-carousel > .tweet-media-quote";
+document.addEventListener(
+    "click",
+    (e) => {
+        const arrow = e.target.closest && e.target.closest(".tweet-media-carousel-arrow");
+        if (!arrow) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const scroller = arrow.parentElement.firstElementChild;
+        const left = scroller.getBoundingClientRect().left + 5;
+        let offsets = Array.from(
+            scroller.querySelectorAll(".tweet-media-element"),
+            (el) => el.getBoundingClientRect().left - left
+        );
+        const offset = arrow.classList.contains("tweet-media-carousel-next")
+            ? offsets.find((o) => o > 5)
+            : offsets.reverse().find((o) => o < -5);
+        if (offset !== undefined) scroller.scrollBy({ left: offset, behavior: "smooth" });
+    },
+    true
+);
 document.addEventListener(
     "scroll",
     (e) => {
-        if (!(e.target instanceof Element) || !e.target.matches(".tweet-media-carousel > .tweet-media")) return;
+        if (!(e.target instanceof Element) || !e.target.matches(carouselScrollerSelector)) return;
         const scroller = e.target;
         const carousel = scroller.parentElement;
         const left = scroller.getBoundingClientRect().left + 5;
@@ -2446,7 +2594,7 @@ document.addEventListener(
 );
 document.addEventListener("mouseover", (e) => {
     const carousel = e.target.closest && e.target.closest(".tweet-media-carousel");
-    if (carousel) carousel.querySelector(".tweet-media").dispatchEvent(new Event("scroll"));
+    if (carousel) carousel.firstElementChild.dispatchEvent(new Event("scroll"));
 });
 
 function renderMedia(t) {
@@ -2484,6 +2632,7 @@ function renderMedia(t) {
             }
             newClone.width = w;
             newClone.height = h;
+            newClone.style.setProperty("--media-ratio", `${m.original_info.width} / ${m.original_info.height}`);
             newClone.src =
                 m.media_url_https +
                 (vars.showOriginalImages &&
@@ -2514,6 +2663,7 @@ function renderMedia(t) {
             }
             newClone.width = w;
             newClone.height = h;
+            newClone.style.setProperty("--media-ratio", `${m.original_info.width} / ${m.original_info.height}`);
             newClone.loop = true;
 
             newClone.defaultMuted = true;
@@ -2553,7 +2703,9 @@ function renderMedia(t) {
             }
             newClone.width = w;
             newClone.height = h;
+            newClone.style.setProperty("--media-ratio", `${m.original_info.width} / ${m.original_info.height}`);
             newClone.loop = true;
+            newClone.controls = true;
 
             newClone.disableRemotePlayback = true;
             if (vars.muteVideos) {
@@ -2750,6 +2902,14 @@ function mediaCountArray(arr) {
                 ? a[a.length - 1]
                 : a[k],
     });
+}
+function mediaCarouselControlsHTML(count) {
+    let dots = Array.from(
+        { length: count },
+        (_, i) =>
+            `<span${i === 0 ? ' class="tweet-media-carousel-dot-active"' : ""}></span>`
+    ).join("");
+    return `<button type="button" class="tweet-media-carousel-arrow tweet-media-carousel-prev" hidden></button><button type="button" class="tweet-media-carousel-arrow tweet-media-carousel-next"></button><div class="tweet-media-carousel-dots">${dots}</div>`;
 }
 function useMediaCarousel(t) {
     let n = t.extended_entities.media.length;
@@ -3321,20 +3481,11 @@ async function appendTweet(t, timelineContainer, options = {}) {
             "tweet-media-video-overlay"
         )[0];
         if (vidOverlay) {
-            vidOverlay.addEventListener("click", async () => {
+            vidOverlay.addEventListener("click", () => {
                 let vid = Array.from(
                     tweet.getElementsByClassName("tweet-media")[0].children
                 ).filter((e) => e.tagName === "VIDEO")[0];
-                try {
-                    let res = await fetch(vid.currentSrc); // weird problem with vids breaking cuz twitter sometimes doesnt send content-length
-                    if (!res.headers.get("content-length")) await sleep(1000);
-                } catch (e) {
-                    console.error(e);
-                }
-                vid.play();
-                vid.controls = true;
-                vid.classList.remove("tweet-media-element-censor");
-                vidOverlay.style.display = "none";
+                playVideoFromOverlay(vid, vidOverlay);
             });
         }
         if (videos) {
@@ -3976,97 +4127,8 @@ async function appendTweet(t, timelineContainer, options = {}) {
 
         // Lists
         if (tweetInteractMoreMenuListsAction)
-            tweetInteractMoreMenuListsAction.addEventListener(
-                "click",
-                async () => {
-                    createModal(`
-                <h1 class="cool-header">${LOC.from_list.message}</h1>
-                <div id="modal-lists"></div>
-            `);
-                    let lists = await API.list.getOwnerships(
-                        user.id_str,
-                        t.user_id_str
-                    );
-                    let container = document.getElementById("modal-lists");
-                    for (let i in lists) {
-                        let l = lists[i];
-                        let listElement = document.createElement("div");
-                        listElement.classList.add("list-item");
-                        listElement.innerHTML = html`
-                            <div style="display:inline-block;">
-                                <a
-                                    href="/i/lists/${l.id_str}"
-                                    class="following-item-link"
-                                >
-                                    <img
-                                        style="object-fit: cover;"
-                                        src="${l.custom_banner_media
-                                            ? l.custom_banner_media.media_info
-                                                  .original_img_url
-                                            : l.default_banner_media.media_info
-                                                  .original_img_url}"
-                                        alt="${l.name}"
-                                        class="following-item-avatar tweet-avatar"
-                                        width="48"
-                                        height="48"
-                                    />
-                                    <div
-                                        class="following-item-text"
-                                        style="position: relative;bottom: 12px;"
-                                    >
-                                        <span
-                                            class="tweet-header-name following-item-name"
-                                            style="font-size: 18px;"
-                                            >${escapeHTML(l.name)}</span
-                                        ><br />
-                                        <span
-                                            style="color:var(--darker-gray);font-size:14px;margin-top:2px"
-                                            >${l.description
-                                                ? escapeHTML(
-                                                      l.description
-                                                  ).slice(0, 52)
-                                                : LOC.no_description
-                                                      .message}</span
-                                        >
-                                    </div>
-                                </a>
-                            </div>
-                            <div
-                                style="display:inline-block;float: right;margin-top: 5px;"
-                            >
-                                <button class="nice-button">
-                                    ${l.is_member
-                                        ? LOC.remove.message
-                                        : LOC.add.message}
-                                </button>
-                            </div>
-                        `;
-                        container.appendChild(listElement);
-                        listElement
-                            .getElementsByClassName("nice-button")[0]
-                            .addEventListener("click", async () => {
-                                if (l.is_member) {
-                                    await API.list.removeMember(
-                                        l.id_str,
-                                        t.user_id_str
-                                    );
-                                    l.is_member = false;
-                                    listElement.getElementsByClassName(
-                                        "nice-button"
-                                    )[0].innerText = LOC.add.message;
-                                } else {
-                                    await API.list.addMember(
-                                        l.id_str,
-                                        t.user_id_str
-                                    );
-                                    l.is_member = true;
-                                    listElement.getElementsByClassName(
-                                        "nice-button"
-                                    )[0].innerText = LOC.remove.message;
-                                }
-                            });
-                    }
-                }
+            tweetInteractMoreMenuListsAction.addEventListener("click", () =>
+                openListsModal(t.user.id_str)
             );
 
         // moderating tweets
@@ -5450,6 +5512,13 @@ async function appendTweet(t, timelineContainer, options = {}) {
                 `https://${vars.copyLinksAs}/${t.user.screen_name}/status/${t.id_str}`
             );
         });
+        const tweetInteractMoreMenuCopyText = tweet.getElementsByClassName(
+            "tweet-interact-more-menu-copy-text"
+        )[0];
+        if (tweetInteractMoreMenuCopyText)
+            tweetInteractMoreMenuCopyText.addEventListener("click", () => {
+                navigator.clipboard.writeText(getTweetPlainText(t));
+            });
         if (tweetInteractMoreMenuCopyTweetId)
             tweetInteractMoreMenuCopyTweetId.addEventListener("click", () => {
                 navigator.clipboard.writeText(t.id_str);
@@ -5609,71 +5678,9 @@ async function appendTweet(t, timelineContainer, options = {}) {
                     }
                 });
         }
-        tweetInteractMoreMenuRefresh.addEventListener("click", async () => {
-            let tweetData;
-            try {
-                tweetData = await API.tweet.getV2(t.id_str);
-            } catch (e) {
-                console.error(e);
-                return;
-            }
-            if (!tweetData) {
-                return;
-            }
-            if (typeof timeline !== "undefined") {
-                let tweetIndex = timeline.data.findIndex(
-                    (tweet) => tweet.id_str === t.id_str
-                );
-                if (tweetIndex !== -1) {
-                    timeline.data[tweetIndex] = tweetData;
-                }
-            }
-            if (
-                tweetInteractFavorite.className.includes(
-                    "tweet-interact-favorited"
-                ) &&
-                !tweetData.favorited
-            ) {
-                tweetInteractFavorite.classList.remove(
-                    "tweet-interact-favorited"
-                );
-            }
-            if (
-                tweetInteractRetweet.className.includes(
-                    "tweet-interact-retweeted"
-                ) &&
-                !tweetData.retweeted
-            ) {
-                tweetInteractRetweet.classList.remove(
-                    "tweet-interact-retweeted"
-                );
-            }
-            if (
-                !tweetInteractFavorite.className.includes(
-                    "tweet-interact-favorited"
-                ) &&
-                tweetData.favorited
-            ) {
-                tweetInteractFavorite.classList.add("tweet-interact-favorited");
-            }
-            if (
-                !tweetInteractRetweet.className.includes(
-                    "tweet-interact-retweeted"
-                ) &&
-                tweetData.retweeted
-            ) {
-                tweetInteractRetweet.classList.add("tweet-interact-retweeted");
-            }
-            if (!options.mainTweet) {
-                tweetInteractFavorite.innerText = tweetData.favorite_count;
-                tweetInteractRetweet.innerText = tweetData.retweet_count;
-                tweetInteractReply.innerText = tweetData.reply_count;
-            }
-            chrome.storage.local.set(
-                { tweetReplies: {}, tweetDetails: {} },
-                () => {}
-            );
-        });
+        tweetInteractMoreMenuRefresh.addEventListener("click", () =>
+            refreshTweet(t, tweet, appendTweet, typeof tweets !== "undefined" ? tweets : null)
+        );
         tweetInteractMoreMenuMute.addEventListener("click", async () => {
             if (t.conversation_muted) {
                 await API.tweet.unmute(t.id_str);
@@ -5829,14 +5836,26 @@ async function appendTweet(t, timelineContainer, options = {}) {
                         body: `feedback_type=${feedback.feedbackType}${t.feedbackMetadata ? `&feedback_metadata=${t.feedbackMetadata}` : ""}&undo=false`,
                         credentials: "include",
                     })
-                        .then((i) => i.json())
-                        .then((i) => {
+                        .then((r) => {
+                            if (!r.ok) throw new Error(`HTTP ${r.status}`);
                             alert(
                                 feedback.confirmation
                                     ? feedback.confirmation
                                     : LOC.feedback_thanks.message
                             );
                             tweet.remove();
+                            if (typeof timeline !== "undefined") {
+                                timeline.data = timeline.data.filter(
+                                    (item) =>
+                                        item.id_str !== t.id_str &&
+                                        (!item.retweeted_status ||
+                                            item.retweeted_status.id_str !== t.id_str)
+                                );
+                            }
+                        })
+                        .catch((e) => {
+                            console.error(e);
+                            toast.error(LOC.something_went_wrong.message);
                         });
                 });
             });

@@ -1745,45 +1745,7 @@ async function renderProfile() {
                 modal.removeModal();
             });
         });
-        document.getElementById('profile-settings-lists-action').addEventListener('click', async () => {
-            let lists = await API.list.getOwnerships(user.id_str, pageUser.id_str);
-            createModal(`
-                <h1 class="cool-header">${LOC.from_list.message}</h1>
-                <div id="modal-lists"></div>
-            `);
-            let container = document.getElementById('modal-lists');
-            for(let i in lists) {
-                let l = lists[i];
-                let listElement = document.createElement('div');
-                listElement.classList.add('list-item');
-                listElement.innerHTML = html`
-                    <div style="display:inline-block;">
-                        <a href="/i/lists/${l.id_str}" class="following-item-link">
-                            <img style="object-fit: cover;" src="${l.custom_banner_media ? l.custom_banner_media.media_info.original_img_url : l.default_banner_media.media_info.original_img_url}" alt="${l.name}" class="following-item-avatar tweet-avatar" width="48" height="48">
-                            <div class="following-item-text" style="position: relative;bottom: 12px;">
-                                <span class="tweet-header-name following-item-name" style="font-size: 18px;">${escapeHTML(l.name)}</span><br>
-                                <span style="color:var(--darker-gray);font-size:14px;margin-top:2px">${l.description ? escapeHTML(l.description).slice(0, 52) : LOC.no_description.message}</span>
-                            </div>
-                        </a>
-                    </div>
-                    <div style="display:inline-block;float: right;margin-top: 5px;">
-                        <button class="nice-button">${l.is_member ? LOC.remove.message : LOC.add.message}</button>
-                    </div>
-                `;
-                container.appendChild(listElement);
-                listElement.getElementsByClassName('nice-button')[0].addEventListener('click', async () => {
-                    if(l.is_member) {
-                        await API.list.removeMember(l.id_str, pageUser.id_str);
-                        l.is_member = false;
-                        listElement.getElementsByClassName('nice-button')[0].innerText = LOC.add.message;
-                    } else {
-                        await API.list.addMember(l.id_str, pageUser.id_str);
-                        l.is_member = true;
-                        listElement.getElementsByClassName('nice-button')[0].innerText = LOC.remove.message;
-                    }
-                });
-            }
-        });
+        document.getElementById('profile-settings-lists-action').addEventListener('click', () => openListsModal(pageUser.id_str));
         document.getElementById('profile-settings-lists').addEventListener('mousedown', e => {
             if(e.button === 1) {
                 openInNewTab(`/${pageUser.screen_name}/lists`);
@@ -2029,6 +1991,23 @@ document.addEventListener('findActiveTweet', () => {
     }
 });
 let loadingNewTweets = true;
+
+function showRateLimitNotice(reset) {
+    let notice = document.createElement('div');
+    notice.className = 'rate-limit-notice';
+    document.getElementById('timeline').append(notice);
+    let update = () => {
+        if(!notice.isConnected) return clearInterval(interval);
+        let left = reset - Date.now();
+        if(left > 0) return notice.innerText = LOC.rate_limited.message.replace('$MINUTES$', Math.ceil(left / 60000));
+        clearInterval(interval);
+        notice.remove();
+        loadingNewTweets = false;
+        document.dispatchEvent(new Event('scroll'));
+    };
+    let interval = setInterval(update, 1000);
+    update();
+}
 let tweetsToLoad = {};
 let lastScroll = Date.now();
 let loadingFollowing = false;
@@ -2180,6 +2159,7 @@ setTimeout(async () => {
                 }*/
             } catch (e) {
                 console.error(e);
+                if(e instanceof RateLimitError) return showRateLimitNotice(e.reset);
                 loadingNewTweets = false;
                 return;
             }
