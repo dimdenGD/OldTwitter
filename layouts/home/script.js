@@ -82,7 +82,10 @@ setTimeout(() => {
                     <span id="changelog" style="font-size:14px;color:var(--default-text-color)">
                         <ul>
                             <li>Fixed flash of new Twitter before OldTwitter loads.</li>
-                            <li>Fixed OldTwitter not scrolling on Quetta Browser on Android (and probably some other browsers). Kiwi Browser can finally go... Good night, sweet prince. 
+                            <li>
+                                Fixed OldTwitter not scrolling on Quetta Browser on Android (and probably some other browsers).<br>
+                                Kiwi Browser can finally go... Good night, sweet prince.
+                            </li>
                         </ul>
                     </span>
                 `, 'changelog-modal', () => {}, () => Date.now() - opened > 1250);
