@@ -61,6 +61,13 @@ const blockingObserver = new MutationObserver((mutations) => {
                     if (node.tagName === "SVG") {
                         node.remove();
                     }
+                    if (
+                        node.tagName === "LINK" &&
+                        node.rel === "stylesheet" &&
+                        node.href.startsWith("https://abs.twimg.com/")
+                    ) {
+                        node.remove();
+                    }
                     if (node.id === "placeholder") {
                         node.remove();
                     }

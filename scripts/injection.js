@@ -590,6 +590,19 @@ let page =
                           (r) => r instanceof RegExp && r.test(realPath)
                       ))
           );
+if (page && !isNewTwitterPage) {
+    let savedBackground = "";
+    try {
+        savedBackground = localStorage.getItem("OTBackgroundColor") || "";
+    } catch (e) {}
+    let preloadStyle = document.createElement("style");
+    preloadStyle.textContent = "body { display: none !important; }";
+    if (savedBackground) {
+        preloadStyle.textContent += `:root { background-color: ${savedBackground} !important; }`;
+    }
+    document.documentElement.appendChild(preloadStyle);
+}
+
 (async () => {
     if (!page || isNewTwitterPage) return;
 
@@ -775,6 +788,14 @@ let page =
     if (!root) root = document.getElementById("react-root");
     if (root && root.style) root.style.paddingLeft = "calc(100vw - 100%)";
     document.body.classList.add("body-old-ui");
+    try {
+        localStorage.setItem(
+            "OTBackgroundColor",
+            getComputedStyle(document.documentElement)
+                .getPropertyValue("--background-color")
+                .trim()
+        );
+    } catch (e) {}
 
     blockingObserver.disconnect();
 
