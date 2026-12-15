@@ -6,6 +6,7 @@ This extension doesn't add any CSS on top of original Twitter. It's fully origin
 
 **Chrome, Edge, Opera, Brave & Chromium browsers:** [Chrome Web Store](https://chrome.google.com/webstore/detail/old-twitter-layout-2022/jgejdcdoeeabklepnkdbglgccjpdgpmf)  
 **Firefox:** ~~[Addons For Firefox](https://addons.mozilla.org/en-US/firefox/addon/old-twitter-layout-2022/)~~ was removed, [install manually from Github](#Manual-installation)
+**Safari:** [install manually from Github](#Manual-installation)
 
 ## Donate
 
@@ -80,11 +81,18 @@ For stable version:
 
 *This reportedly works with [Firefox Extended Support Release](https://www.mozilla.org/en-US/firefox/enterprise/) and [Nightly](https://www.mozilla.org/en-US/firefox/channel/desktop/) as well.*
 
+#### Safari
+
+- Go to `Safari > Settings > Advanced` and enable "Show features for developers"
+- Go to `Safari > Settings > Developer` and enable "Allow unsigned extensions"
+- Press "Add Temporary Extension" and select the ZIP.
+- Installing this way will uninstall it after closing browser. You'll have to turn the setting on every time.
+
 ## FAQ
 
 #### Can you use this extension on Android?
 
-Yes, you can use Kiwi Browser to install it from [Chrome Web Store](https://chrome.google.com/webstore/detail/old-twitter-layout-2022/jgejdcdoeeabklepnkdbglgccjpdgpmf) or Firefox Beta/Nightly to install it from [Addons For Firefox](https://addons.mozilla.org/en-US/firefox/addon/old-twitter-layout-2022/) ([follow these steps for Firefox](https://www.androidpolice.com/install-add-on-extension-mozilla-firefox-android/)). Once installed you can press on "Add to Home screen" button in Kiwi Browser to have it as standalone app.
+Yes, you can use Quetta Browser to install it from [Chrome Web Store](https://chrome.google.com/webstore/detail/old-twitter-layout-2022/jgejdcdoeeabklepnkdbglgccjpdgpmf) or Firefox Beta/Nightly to install it from [Addons For Firefox](https://addons.mozilla.org/en-US/firefox/addon/old-twitter-layout-2022/) ([follow these steps for Firefox](https://www.androidpolice.com/install-add-on-extension-mozilla-firefox-android/)). Once installed you can press on "Add to Home screen" button in Quetta Browser to have it as standalone app.
 
 #### Is this extension safe?
 

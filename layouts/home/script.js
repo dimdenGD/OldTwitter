@@ -81,11 +81,7 @@ setTimeout(() => {
                     <h2 style="margin:0;margin-bottom:10px;color:var(--darker-gray);font-weight:300">(OldTwitter) ${LOC.new_version.message} - ${chrome.runtime.getManifest().version}</h2>
                     <span id="changelog" style="font-size:14px;color:var(--default-text-color)">
                         <ul>
-                            <li>Added "Copy text" to tweet menu</li>
-                            <li>Algo timeline should work a bit better now</li>
-                            <li>Fixed endless refresh loop if ure logged out</li>
-                            <li>Fixed profile previews</li>
-                            <li>Fixed a whole bunch of things with videos, quote tweets, lists and rate limits</li>
+                            <li>Fixed OldTwitter not scrolling on Quetta Browser on Android (and probably some other browsers). Kiwi Browser can finally go... Good night, sweet prince. 
                         </ul>
                     </span>
                 `, 'changelog-modal', () => {}, () => Date.now() - opened > 1250);

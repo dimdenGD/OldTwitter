@@ -3137,10 +3137,10 @@ video::-internal-media-controls-overlay-cast-button {
         padding-right: 7px;
     }
     body {
-        overscroll-behavior-y: none;
         width: 100%;
     }
     html{
+        overscroll-behavior-y: none;
         width: calc(100% - 1px);
     }
     #center-cell {
