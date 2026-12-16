@@ -157,6 +157,8 @@ copyDir('./', './build/OldTwitterFirefox').then(async () => {
     fs.unlinkSync('./build/OldTwitterTempChrome/pack.js');
     fs.unlinkSync('./build/OldTwitterTempChrome/scripts/background_v2.js');
     fs.unlinkSync('./build/OldTwitterFirefox/scripts/background_v2.js');
+    fs.unlinkSync('./build/OldTwitterFirefox/scripts/pageSolver.js');
+    fs.unlinkSync('./build/OldTwitterTempChrome/scripts/pageSolver.js');
     fs.unlinkSync('./build/OldTwitterFirefox/.gitignore');
     fs.unlinkSync('./build/OldTwitterTempChrome/.gitignore');
     fs.unlinkSync('./build/OldTwitterFirefox/test.js');
@@ -221,6 +223,7 @@ copyDir('./', './build/OldTwitterFirefox').then(async () => {
     if(process.platform === 'darwin') {
         console.log("Building Safari version...");
         try {
+            fs.copyFileSync('./scripts/pageSolver.js', './build/OldTwitterTempChrome/scripts/pageSolver.js');
             buildSafari();
             console.log(`Built Safari version into ${path.resolve('./build/OldTwitterSafari.zip')}!`);
         } catch (e) {
