@@ -80,6 +80,9 @@ setTimeout(() => {
                 div[data-testid="BottomBar"] {
                     display: none !important;
                 }
+                div[data-app-frame-nav] {
+                    display: none !important;
+                }
                 html {
                     overflow-y: auto !important;
                 }
