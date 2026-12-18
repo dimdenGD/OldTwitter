@@ -83,11 +83,9 @@ setTimeout(() => {
                     <h2 style="margin:0;margin-bottom:10px;color:var(--darker-gray);font-weight:300">(OldTwitter) ${LOC.new_version.message} - ${chrome.runtime.getManifest().version}</h2>
                     <span id="changelog" style="font-size:14px;color:var(--default-text-color)">
                         <ul>
-                            <li>Fixed flash of new Twitter before OldTwitter loads.</li>
-                            <li>
-                                Fixed OldTwitter not scrolling on Quetta Browser on Android (and probably some other browsers).<br>
-                                Kiwi Browser can finally go... Good night, sweet prince.
-                            </li>
+                            <li>Added ability to create custom timelines.</li>
+                            <li>Added ability to disable algorithmical timeline and block enabling it back for specified time.</li>
+                            <li>Fixed X Chat styling.</li>
                         </ul>
                     </span>
                 `, 'changelog-modal', () => {}, () => Date.now() - opened > 1250);
