@@ -857,6 +857,35 @@ a:not(.tweet-header-info):not(.tweet-body-quote):hover,
 .manage-searches-item {
     margin-bottom: 5px;
 }
+.custom-timeline-form {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: center;
+    margin-top: 15px;
+    font-size: 14px;
+    color: var(--almost-black);
+}
+.custom-timeline-form [hidden] {
+    display: none !important;
+}
+.custom-timeline-form input,
+.custom-timeline-form select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--almost-black);
+    background-color: var(--background-color);
+    font-family: var(--font);
+}
+.ct-buttons {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+}
 #new-tweet-circle-edit {
     cursor: pointer;
 }

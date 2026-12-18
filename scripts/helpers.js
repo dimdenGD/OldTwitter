@@ -250,6 +250,118 @@ async function downloadTweetGif(t, gifNo, tweet) {
     }
 }
 
+const TIMELINE_BASES = {
+    chrono: "chrono",
+    algo: "algov2",
+    "popular-from-follows": "popular_from_follows",
+};
+const TIMELINE_FILTERS = {
+    retweets: ["show", "hide", "only"],
+    replies: ["show", "hide", "only"],
+    quotes: ["show", "hide", "only"],
+    media: ["show", "hide", "only", "only_photos", "only_videos"],
+    links: ["show", "hide", "only"],
+};
+
+function getCustomTimelineName(customTimeline) {
+    if (customTimeline.name) return customTimeline.name;
+    let name;
+    if (customTimeline.base === "list") {
+        name = `${LOC.list.message} - ${customTimeline.listName}`;
+    } else if (customTimeline.base === "search") {
+        name = `${LOC.search.message} - ${customTimeline.query}`;
+    } else {
+        name = LOC[TIMELINE_BASES[customTimeline.base]].message;
+    }
+    let filters = Object.keys(TIMELINE_FILTERS)
+        .filter((key) => customTimeline.filters[key])
+        .map(
+            (key) =>
+                `${LOC[key].message}: ${LOC[`filter_${customTimeline.filters[key]}`].message}`
+        );
+    return filters.length > 0 ? `${name} (${filters.join(", ")})` : name;
+}
+
+function parseFilterWords(text) {
+    return Array.from((text || "").matchAll(/"([^"]+)"|([^\s"]+)/g), (m) =>
+        (m[1] || m[2]).trim().toLowerCase()
+    ).filter((word) => word);
+}
+
+function matchesTimelineFilters(tweet, filters) {
+    let target = tweet.retweeted_status || tweet;
+    let matches = (filter, value) =>
+        !filter || (filter === "hide" ? !value : !!value);
+
+    if (!matches(filters.retweets, tweet.retweeted_status)) return false;
+    if (!matches(filters.replies, tweet.in_reply_to_status_id_str)) return false;
+    if (!matches(filters.quotes, target.is_quote_status || target.quoted_status)) return false;
+
+    if (filters.media) {
+        let getMedia = (t) => t?.extended_entities?.media || [];
+        let media = getMedia(target);
+        if (filters.media === "hide") {
+            if (media.length > 0 || getMedia(target.quoted_status).length > 0) return false;
+        } else if (filters.media === "only_photos") {
+            if (!media.some((m) => m.type === "photo")) return false;
+        } else if (filters.media === "only_videos") {
+            if (!media.some((m) => m.type !== "photo")) return false;
+        } else if (media.length === 0) return false;
+    }
+
+    let urls = (target.entities?.urls || [])
+        .map((u) => u.expanded_url || u.url || "")
+        .filter(
+            (url) =>
+                !target.quoted_status_id_str ||
+                !url.includes(`/status/${target.quoted_status_id_str}`)
+        );
+    if (!matches(filters.links, urls.length > 0)) return false;
+
+    if (filters.minLikes && (target.favorite_count || 0) < filters.minLikes) return false;
+    if (filters.minRetweets && (target.retweet_count || 0) < filters.minRetweets) return false;
+
+    let text = [target.full_text || "", ...urls]
+        .join(" ")
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&")
+        .toLowerCase();
+    let allWords = parseFilterWords(filters.allWords);
+    let anyWords = parseFilterWords(filters.anyWords);
+    let noWords = parseFilterWords(filters.noWords);
+    if (!allWords.every((word) => text.includes(word))) return false;
+    if (anyWords.length > 0 && !anyWords.some((word) => text.includes(word))) return false;
+    return !noWords.some((word) => text.includes(word));
+}
+
+function filterTimelineTweets(tweets, filters) {
+    let keep = tweets.map((t) => matchesTimelineFilters(t, filters));
+    return tweets.filter((t, i) => {
+        if (!keep[i]) return false;
+        if (i > 0 && !keep[i - 1]) delete t.noTop;
+        if (i < tweets.length - 1 && !keep[i + 1]) delete t.threadContinuation;
+        return true;
+    });
+}
+
+function buildTimelineSearchQuery(query, filters) {
+    let quote = (word) => (/\s/.test(word) ? `"${word}"` : word);
+    let parts = [/\sOR\s/.test(query) ? `(${query})` : query];
+    let operators = { replies: "replies", quotes: "quote", media: "media" };
+    for (let key in operators) {
+        if (!filters[key]) continue;
+        parts.push(`${filters[key] === "hide" ? "-" : ""}filter:${operators[key]}`);
+    }
+    if (filters.minLikes) parts.push(`min_faves:${filters.minLikes}`);
+    if (filters.minRetweets) parts.push(`min_retweets:${filters.minRetweets}`);
+    parts.push(...parseFilterWords(filters.allWords).map(quote));
+    let anyWords = parseFilterWords(filters.anyWords).map(quote);
+    if (anyWords.length > 0) parts.push(`(${anyWords.join(" OR ")})`);
+    parts.push(...parseFilterWords(filters.noWords).map((word) => `-${quote(word)}`));
+    return parts.join(" ");
+}
+
 function createModal(html, className, onclose, canclose, confirmClose) {
     let modal = document.createElement("div");
     modal.classList.add("modal");

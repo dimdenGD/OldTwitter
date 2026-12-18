@@ -174,7 +174,6 @@
     "chrono": { "message": "ย้อนกลับตามลำดับเวลา" },
     "chrono_social": { "message": "ย้อนกลับตามลำดับเวลา กับ การไลค์ของเพื่อน" },
     "algo": { "message": "ด้วยอัลกอริทึม" },
-    "timeline_type": { "message": "ชนิดของไทม์ไลน์" },
     "show_topic_tweets": { "message": "เเสดงหัวข้อทวิต (อัลกอริทึ่มเท่านั้น)" },
     "slow_show_colors_in_timeline": { "message": "Show custom link colors of users in home timeline (This can cause slow downs on some devices!)" },
     "enable_twemoji": { "message": "เปิดใช้งาน Twemoji" },

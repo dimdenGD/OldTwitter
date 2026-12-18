@@ -553,9 +553,6 @@
     "algo": {
       "message": "Αλγοριθμική"
     },
-    "timeline_type": {
-      "message": "Τύπος χρονολογίου"
-    },
     "show_topic_tweets": {
       "message": "Εμφάνιση θεματικών tweets (μόνο algo)"
     },

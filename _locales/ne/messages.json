@@ -174,7 +174,6 @@
     "chrono": { "message": "कालानुक्रमिक उल्टो गर्न " },
     "chrono_social": { "message": "कालानुक्रमिक उल्टो गर्न साथीहरूको लाइकहरू सँग" },
     "algo": { "message": "एल्गोरिदमिकल" },
-    "timeline_type": { "message": "कस्तो खालको कलक्रम" },
     "show_topic_tweets": { "message": "विषयको ट्वीट देखाउन (एल्गोरिदमिकल मात्रै)" },
     "slow_show_colors_in_timeline": { "message": "Show custom link colors of users in home timeline (This can cause slow downs on some devices!)"  },
     "enable_twemoji": { "message": "Twemoji लगाउन" },

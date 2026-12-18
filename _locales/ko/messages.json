@@ -607,9 +607,6 @@
     "algo": {
       "message": "맞춤 트윗 (추천 V1) (리밋 없음)"
     },
-    "timeline_type": {
-      "message": "타임라인의 종류"
-    },
     "show_topic_tweets": {
       "message": "토픽 트윗을 표시합니다 (나를 위한 추천 전용)"
     },
@@ -1328,12 +1325,6 @@
     "keep_timeline_position": {
       "message": "업데이트 시 타임라인 위치를 유지합니다."
     },
-    "chrono_no_retweets": {
-      "message": "최신순 타임라인 (리트윗 없음)"
-    },
-    "chrono_retweets": {
-      "message": "최신순 타임라인 (리트윗만 있음)"
-    },
     "hide_trends": {
       "message": "실시간 트렌드를 숨깁니다"
     },
@@ -1576,23 +1567,11 @@
     "algov2": {
       "message": "나를 위한 추천"
     },
-    "chrono_help": {
-      "message": "고전적인 최신순 타임라인 (\"팔로우 중\"), 다른 콘텐츠를 추가하지 않고 가장 최신의 트윗과 리트윗만을 표시합니다."
-    },
-    "chrono_no_retweets_help": {
-      "message": "처음 것과 같지만 리트윗을 표시하지 않습니다."
-    },
-    "chrono_retweets_help": {
-      "message": "처음 것과 같지만 리트윗을 표시합니다 않습니다."
-    },
     "chrono_social_help": {
       "message": "최신순과 추천 타임라인을 같이 표시, 최신순 트윗 사이에 가끔씩 '누군가가 마음에 들어합니다' 와 '누군가 팔로우 합니다' 가 추가됩니다."
     },
     "algo_help": {
       "message": "옛날 추천 타임라인, 트위터가 당신이 좋아할 것 같은 트윗을 표시합니다. V1은 이 타임라인의 옛날 버전이며, 리밋을 가지고 있지 않는 것으로 보입니다(아니면 매우 크거나) 하지만 왜 트윗이 타임라인에 추가되었는지에 대한 표시가 없습니다."
-    },
-    "algov2_help": {
-      "message": "트위터가 (\"당신을 위해\") 현재 사용하고 있는 추천 타임라인, 트위터가 당신이 좋아할 것 같은 트윗을 표시합니다.."
     },
     "import_settings": {
       "message": "설정 불러오기"
@@ -2234,9 +2213,6 @@
     },
     "popular_from_follows": {
       "message": "팔로우 중인 계정의 인기 트윗"
-    },
-    "popular_from_follows_help": {
-      "message": "팔로우 중인 계정의 최근 인기 트윗만 보여줍니다."
     },
     "use_x_chat": {
       "message": "OldTwitter DM 대신 X Chat를 사용합니다."

@@ -266,7 +266,8 @@ setTimeout(async () => {
     let alwaysShowLinkColor = document.getElementById('always-show-link-color');
     let enableTwemoji = document.getElementById('enable-twemoji');
     let enableHashflags = document.getElementById('enable-hashflags');
-    let timelineType = document.getElementById('tl-type');
+    let disableAlgoTimeline = document.getElementById('disable-algo-timeline');
+    let blockAlgoTimeline = document.getElementById('block-algo-timeline');
     let darkMode = document.getElementById('dark-mode');
     let pitchBlackMode = document.getElementById('pitch-black-mode');
     let darkModeText = document.getElementById('dark-mode-text');
@@ -607,12 +608,64 @@ setTimeout(async () => {
         document.getElementById('user-following').innerText = formatLargeNumber(user.friends_count).replace(/\s/g, ',');
         document.getElementById('user-followers').innerText = formatLargeNumber(user.followers_count).replace(/\s/g, ',');
     });
-    timelineType.addEventListener('change', () => {
-        document.getElementById('stt-div').hidden = timelineType.value !== 'algo' && timelineType.value !== 'algov2';
+    let algoLocale = LANGUAGE.replace('_', '-');
+    function renderAlgoSettings() {
+        let blocked = isAlgoBlocked();
+        let disabled = isAlgoDisabled();
+        disableAlgoTimeline.checked = disabled;
+        disableAlgoTimeline.disabled = blocked;
+        blockAlgoTimeline.value = '';
+        document.getElementById('block-algo-div').hidden = !disabled || blocked;
+        document.getElementById('stt-div').hidden = disabled;
+        let unblocks = document.getElementById('algo-unblocks');
+        unblocks.hidden = !blocked;
+        if(blocked) unblocks.innerText = LOC.algo_timeline_unblocks.message.replace('$DATE$', formatAlgoDate(vars.algoBlockedUntil));
+    }
+    function formatAlgoDate(date) {
+        return new Date(date).toLocaleString(algoLocale, { dateStyle: 'long', timeStyle: 'short' });
+    }
+    for(let duration of ['4-hour', '8-hour', '1-day', '3-day', '1-week', '2-week', '1-month', '3-month', '6-month', '1-year']) {
+        let [amount, unit] = duration.split('-');
+        let text = new Intl.NumberFormat(algoLocale, { style: 'unit', unit, unitDisplay: 'long' }).format(amount);
+        blockAlgoTimeline.add(new Option(text, duration));
+    }
+    disableAlgoTimeline.addEventListener('change', () => {
+        vars.disableAlgoTimeline = disableAlgoTimeline.checked;
         chrome.storage.sync.set({
-            timelineType: timelineType.value
+            disableAlgoTimeline: disableAlgoTimeline.checked
         }, () => { });
+        renderAlgoSettings();
     });
+    blockAlgoTimeline.addEventListener('change', () => {
+        if(!blockAlgoTimeline.value) return;
+        let [amount, unit] = blockAlgoTimeline.value.split('-');
+        let until = new Date();
+        if(unit === 'hour') until.setTime(until.getTime() + amount * 60 * 60 * 1000);
+        else if(unit === 'day') until.setDate(until.getDate() + +amount);
+        else if(unit === 'week') until.setDate(until.getDate() + amount * 7);
+        else if(unit === 'month') until.setMonth(until.getMonth() + +amount);
+        else until.setFullYear(until.getFullYear() + +amount);
+
+        let sure = confirm(
+            LOC.block_algo_timeline_sure.message
+                .replace('$TIME$', blockAlgoTimeline.selectedOptions[0].text)
+                .replace('$DATE$', formatAlgoDate(until))
+        );
+        if(!sure) {
+            blockAlgoTimeline.value = '';
+            return;
+        }
+        let block = { disableAlgoTimeline: true, algoBlockedUntil: until.getTime() };
+        chrome.storage.sync.set(block, () => {
+            if(chrome.runtime.lastError) alert(chrome.runtime.lastError.message);
+            else {
+                Object.assign(vars, block);
+                backupAlgoBlock(block.algoBlockedUntil);
+            }
+            renderAlgoSettings();
+        });
+    });
+    renderAlgoSettings();
     showTopicTweets.addEventListener('change', () => {
         chrome.storage.sync.set({
             showTopicTweets: showTopicTweets.checked
@@ -1087,7 +1140,6 @@ setTimeout(async () => {
     showExactValues.checked = !!vars.showExactValues;
     localizeDigit.checked = !!vars.localizeDigit;
     hideTimelineTypes.checked = !!vars.hideTimelineTypes;
-    timelineType.value = vars.timelineType ? vars.timelineType : 'chrono';
     showTopicTweets.checked = !!vars.showTopicTweets;
     newGallery.checked = !!vars.newGallery;
     darkMode.checked = !!vars.darkMode;
@@ -1150,7 +1202,6 @@ setTimeout(async () => {
     }
     customCSS.value = await readCSSFromDB();
     customDownloadTemplate.value = vars.customDownloadTemplate;
-    document.getElementById('stt-div').hidden = vars.timelineType !== 'algo' && vars.timelineType !== 'algov2';
     savePreferredQuality.checked = !!vars.savePreferredQuality;
     showOriginalImages.checked = !!vars.showOriginalImages;
     blockGrokEdit.checked = !!vars.blockGrokEdit;
@@ -1171,19 +1222,6 @@ setTimeout(async () => {
     if(!isMobile){
         document.getElementById('mobile-setting').hidden = true;
     }
-
-    document.getElementById('tl-help').addEventListener('click', () => {
-        createModal(html`
-            <div style="color:var(--almost-black);max-width:600px" class="help-modal">
-                <h2 class="help-header larger" style="padding-top: 0;margin-bottom: 5px;">${LOC.timeline_type.message}</h2>
-                <div><b>${LOC.chrono.message}</b> - ${LOC.chrono_help.message}</div>
-                <div><b>${LOC.chrono_no_retweets.message}</b> - ${LOC.chrono_no_retweets_help.message}</div>
-                <div><b>${LOC.chrono_retweets.message}</b> - ${LOC.chrono_retweets_help.message}</div>
-                <div><b>${LOC.algov2.message}</b> - ${LOC.algov2_help.message}</div>
-                <div><b>${LOC.popular_from_follows.message}</b> - ${LOC.popular_from_follows_help.message}</div>
-            </div>
-        `)
-    });
 
 	document.getElementById('autotl-help').addEventListener('click', () => {
         createModal(html`
@@ -1263,6 +1301,17 @@ setTimeout(async () => {
 
         a.click();
     });
+    function importSettings(json) {
+        chrome.storage.sync.get(['algoBlockedUntil'], data => {
+            if(isAlgoBlocked(data)) {
+                json.disableAlgoTimeline = true;
+                json.algoBlockedUntil = data.algoBlockedUntil;
+            }
+            chrome.storage.sync.set(json, () => {
+                location.reload();
+            });
+        });
+    }
     document.getElementById('import-settings').addEventListener('click', () => {
         let input = document.createElement('input');
         input.type = 'file';
@@ -1273,9 +1322,7 @@ setTimeout(async () => {
             let reader = new FileReader();
             reader.onload = () => {
                 let json = JSON.parse(reader.result);
-                chrome.storage.sync.set(json, () => {
-                    location.reload();
-                });
+                importSettings(json);
             };
             reader.readAsText(file);
         });
@@ -1306,9 +1353,7 @@ setTimeout(async () => {
             let reader = new FileReader();
             reader.onload = () => {
                 let json = JSON.parse(reader.result);
-                chrome.storage.sync.set(json, () => {
-                    location.reload();
-                });
+                importSettings(json);
             };
             reader.readAsText(file);
         });
@@ -1317,8 +1362,13 @@ setTimeout(async () => {
     document.getElementById('reset-settings').addEventListener('click', () => {
         let sure = confirm(LOC.reset_settings_sure.message);
         if(!sure) return;
-        chrome.storage.sync.clear(() => {
-            location.reload();
+        chrome.storage.sync.get(['algoBlockedUntil'], data => {
+            let keep = isAlgoBlocked(data) ? { disableAlgoTimeline: true, algoBlockedUntil: data.algoBlockedUntil } : {};
+            chrome.storage.sync.clear(() => {
+                chrome.storage.sync.set(keep, () => {
+                    location.reload();
+                });
+            });
         });
     });
     document.getElementById('clear-caches').addEventListener('click', () => {

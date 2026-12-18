@@ -181,7 +181,6 @@
     "chrono": { "message": "Odwrotnie chronologiczna" },
     "chrono_social": { "message": "Odwrotnie chronologiczna z polubieniami obserwujących" },
     "algo": { "message": "Algorytmiczna" },
-    "timeline_type": { "message": "Typ strony głównej" },
     "show_topic_tweets": { "message": "Pokaż tweety Tematów (tylko algortym)" },
     "slow_show_colors_in_timeline": { "message": "Show custom link colors of users in home timeline (This can cause slow downs on some devices!)"  },
     "enable_twemoji": { "message": "Włącz Twemoji" },
@@ -393,8 +392,6 @@
     "copy_tweet_links_as": { "message": "Kopiuj link do tweetów jako", "example": "->Copy links as<- vxtwitter.com" },
     "use_new_icon": { "message": "Użyj nowego logo jako ikona karty" },
     "update_timeline_automatically": { "message": "Aktualizuj strone główną automatycznie." },
-    "chrono_no_retweets": { "message": "Odwrotnie chronologiczna (bez podań dalej)" },
-    "chrono_retweets": { "message": "Odwrotnie chronologiczna (tylko podania dalej)" },
     "hide_trends": { "message": "Ukryj trendy" },
     "hide_wtf": { "message": "Ukryj „Warci obserwowania”" },
     "hide_likes": { "message": "Ukryj liczbę polubień, podań dalej i odpowiedzi na tweetach" },
@@ -459,12 +456,8 @@
     "content_you_see": { "message": "Treści które widzisz", "description": "Setting Text"},
     "use_old_style_reply": { "message": "Używaj wzmianek w odpowiedziach w starym stylu"},
     "algov2": { "message": "Algorytmiczna (\"Dla Ciebie\")" },
-    "chrono_help": { "message": "Klasyczna odwrotnie chronologiczna oś czasu („Obserwowani”), pokazuje najnowsze tweety i podania dalej na górze i nic innego." },
-    "chrono_no_retweets_help": { "message": "To samo co pierwsze, ale bez podań dalej." },
-    "chrono_retweets_help": { "message": "To samo co pierwsze, ale tylko pokazuje podania dalej." },
     "chrono_social_help": { "message": "Mieszanka odwrotnie chronologicznej i algorytmicznej osi czasu, przypadkowe „ktoś polubił” i „ktoś obserwuje” zostanie dodane pomiędzy tweetami chronologicznymi." },
     "algo_help": { "message": "Stara algorytmiczna oś czasu pokazuje tweety, które zdaniem Twittera Ci się spodobają. Wersja 1 jest starszą wersją tej osi czasu, nie wydaje się, żeby miała jakichkolwiek ograniczeń szybkości (lub są one bardzo duże), ale brakuje w niej etykiet wyjaśniających, dlaczego tweet został dodany do osi czasu." },
-    "algov2_help": { "message": "Algorytmiczna oś czasu („Dla Ciebie”), które zdaniem Twittera Ci się spodobają." },
     "import_settings": { "message": "Opcje importu" },
     "export_settings": { "message": "Opcje eksportu" },
     "import_style_settings": { "message": "Styl importu" },
@@ -705,9 +698,6 @@
     },
     "popular_from_follows": {
         "message": "Popularne od obserwowanych"
-    },
-    "popular_from_follows_help": {
-        "message": "To pokaże najpopularniejsze ostatnie tweety tylko od osób które obserwujesz."
     },
     "use_x_chat": {
         "message": "Użyj Czatu X zamiast DM-ów OldTwitter."

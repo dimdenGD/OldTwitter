@@ -120,14 +120,14 @@
                     
                     <h2>__MSG_content_you_see__</h2><br>
                     <div class="setting">
-                        <select id="tl-type">
-                            <option value="chrono">__MSG_chrono__</option>
-                            <option value="chrono-no-retweets">__MSG_chrono_no_retweets__</option>
-                            <option value="chrono-retweets">__MSG_chrono_retweets__</option>
-                            <option value="algo">__MSG_algov2__</option>
-                            <option value="popular-from-follows">__MSG_popular_from_follows__</option>
+                        <input type="checkbox" id="disable-algo-timeline"> <label for="disable-algo-timeline">__MSG_disable_algo_timeline__</label>
+                        <span id="algo-unblocks" hidden></span>
+                    </div>
+                    <div class="setting" id="block-algo-div" hidden>
+                        <select id="block-algo-timeline">
+                            <option value="">__MSG_block_algo_timeline_off__</option>
                         </select>
-                        <label for="tl-type">__MSG_timeline_type__</label> <span class="option-help" id="tl-help">?</span>
+                        <label for="block-algo-timeline">__MSG_block_algo_timeline__</label>
                     </div>
                     <div class="setting" id="stt-div" hidden>
                         <input type="checkbox" id="show-topic-tweets"> <label for="show-topic-tweets">__MSG_show_topic_tweets__</label>

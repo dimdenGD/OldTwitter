@@ -175,7 +175,6 @@
     "chrono": { "message": "Omgekeerd chronologisch" },
     "chrono_social": { "message": "Omgekeerd chronologisch met likes van vrienden" },
     "algo": { "message": "Algoritmisch" },
-    "timeline_type": { "message": "Tijdlijn soort" },
     "show_topic_tweets": { "message": "Toon onderwerp tweets (alleen algo)" },
     "slow_show_colors_in_timeline": { "message": "Show custom link colors of users in home timeline (This can cause slow downs on some devices!)"  },
     "enable_twemoji": { "message": "Twemoji inschakelen" },

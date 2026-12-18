@@ -560,9 +560,6 @@
     "algo": {
         "message": "Algoritmisks"
     },
-    "timeline_type": {
-        "message": "Feeda veids"
-    },
     "show_topic_tweets": {
         "message": "Rādīt tēmu tvītus (tikai algo)"
     },

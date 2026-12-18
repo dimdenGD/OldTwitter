@@ -15,6 +15,8 @@ let circles = [];
 let selectedCircle = undefined;
 let cursorBottom, cursorTop;
 let repliesToIgnore = [];
+let timelineVersion = 0;
+let autoLoadPaused = false;
 
 function fixTweetThreadLine() {
     let tweets = document.getElementsByClassName('tweet');
@@ -126,43 +128,72 @@ function updateUserData() {
         console.error(e);
     });
 }
+function getTimelineSource() {
+    let type = vars.timelineType;
+    if(type.startsWith('custom-')) {
+        let customTimeline = vars.customTimelines.find(t => `custom-${t.id}` === type);
+        if(!customTimeline || (customTimeline.base === 'algo' && isAlgoDisabled())) return { base: 'chrono' };
+        return customTimeline;
+    }
+    if(type === 'algo' && isAlgoDisabled()) return { base: 'chrono' };
+    if(type.startsWith('list-')) return { base: 'list', listId: type.split('-')[1] };
+    if(type.startsWith('search-')) return { base: 'search', query: decodeURIComponent(type.split('-').slice(1).join('-')) };
+    return { base: type };
+}
+async function fetchTimelinePage(source, cursor, count) {
+    switch(source.base) {
+        case 'list': return API.list.getTweets(source.listId, cursor);
+        case 'search': return API.search.adaptiveV2({
+            rawQuery: source.filters ? buildTimelineSearchQuery(source.query, source.filters) : source.query,
+            count: 50,
+            querySource: 'typed_query',
+            product: "Latest",
+        }, cursor);
+        case 'algo': {
+            let seen = pendingSeenTweetIds;
+            pendingSeenTweetIds = [];
+            return API.timeline.getAlgorithmicalV2(cursor, count, seen);
+        }
+        case 'popular-from-follows': return API.timeline.getPopularFromFollows(cursor, count);
+        default: return API.timeline.getChronologicalV2(cursor);
+    }
+}
+async function fetchTimeline(source, { cursor, count, maxPages = 1 } = {}) {
+    let version = timelineVersion;
+    let page = await fetchTimelinePage(source, cursor, count);
+    if(!source.filters) return page;
+
+    let out = { ...page, list: filterTimelineTweets(page.list, source.filters) };
+    let ids = new Set(page.list.map(t => t.id_str));
+    for(let i = 1; i < maxPages && out.list.length < 10; i++) {
+        if(page.list.length === 0 || !page.cursorBottom || version !== timelineVersion) break;
+        try {
+            page = await fetchTimelinePage(source, page.cursorBottom, count);
+        } catch(e) {
+            console.error(e);
+            break;
+        }
+        let list = page.list.filter(t => !ids.has(t.id_str));
+        list.forEach(t => ids.add(t.id_str));
+        out.list.push(...filterTimelineTweets(list, source.filters));
+        out.cursorBottom = page.cursorBottom;
+    }
+    return out;
+}
 async function updateTimeline(mode = 'rewrite') {
+    let version = timelineVersion;
+    let source = getTimelineSource();
     seenThreads = [];
     if (timeline.data.length === 0) {
         document.getElementById('timeline').innerHTML = html``;
         document.getElementById('tweets-loading').hidden = false;
         document.getElementById('load-more').hidden = true;
     }
-    let fn, args = [];
-    if(vars.timelineType.startsWith('list-')) {
-        fn = API.list.getTweets;
-        args.push(vars.timelineType.split('-')[1]);
-    } else if(vars.timelineType.startsWith('search-')) {
-        fn = API.search.adaptiveV2;
-        args.push({
-            rawQuery: decodeURIComponent(vars.timelineType.split('-').slice(1).join('-')),
-            count: 50,
-            querySource: 'typed_query',
-            product: "Latest",
-        });
-    } else {
-        switch(vars.timelineType) {
-            case 'algo': fn = API.timeline.getAlgorithmicalV2; break;
-            case 'chrono-retweets': fn = API.timeline.getChronologicalV2; break;
-            case 'chrono-no-retweets': fn = API.timeline.getChronologicalV2; break;
-            case 'popular-from-follows': fn = API.timeline.getPopularFromFollows; break;
-            default: fn = API.timeline.getChronologicalV2; break;
-        }
-    }
-    if(mode === 'prepend') {
-        args.push(cursorTop);
-    }
-    if(fn === API.timeline.getAlgorithmicalV2) {
-        args[2] = pendingSeenTweetIds;
-        pendingSeenTweetIds = [];
-    }
-
-    let [tl, s] = await Promise.allSettled([fn(...args), API.account.getSettings()]);
+    let [tl, s] = await Promise.allSettled([
+        fetchTimeline(source, mode === 'prepend' ? { cursor: cursorTop } : { maxPages: 5 }),
+        API.account.getSettings()
+    ]);
+    if(version !== timelineVersion) return;
     if(!tl.value) {
         console.error(tl.reason);
         document.getElementById('tweets-loading').hidden = true;
@@ -175,17 +206,13 @@ async function updateTimeline(mode = 'rewrite') {
     let suspended = tl.suspended;
 
     tl = tl.list;
-    if(vars.timelineType === 'algo' || vars.timelineType === 'algov2') {
+    if(source.base === 'algo') {
         tl = tl.filter(t => !seenTweets.includes(t.id_str));
         for(let t of tl) {
             seenTweets.push(t.id_str);
         }
-    } else if(vars.timelineType === 'chrono-retweets') {
-        tl = tl.filter(t => t.retweeted_status);
-    } else if(vars.timelineType === 'chrono-no-retweets') {
-        tl = tl.filter(t => !t.retweeted_status);
     }
-    if(!user.friends_count && tl.length === 0 && vars.timelineType.startsWith('chrono') && !suspended && mode === 'rewrite') {
+    if(!user.friends_count && tl.length === 0 && source.base === 'chrono' && !source.filters && !suspended && mode === 'rewrite') {
         document.getElementById('timeline').innerHTML = html`<span style="color:var(--darker-gray);margin-top:10px;display:block">${LOC.no_tl_tweets.message}</span>`;
         return;
     }
@@ -405,7 +432,7 @@ setTimeout(async () => {
     let loadingNewTweets = false;
     document.addEventListener('scroll', async () => {
         if ((window.innerHeight + window.scrollY) >= document.body.scrollHeight - 5000 && window.scrollY > 20) {
-            if (loadingNewTweets || timeline.data.length === 0) return;
+            if (loadingNewTweets || autoLoadPaused || timeline.data.length === 0) return;
             document.getElementById('load-more').click();
         }
     }, { passive: true });
@@ -472,37 +499,26 @@ setTimeout(async () => {
 
     // Buttons
     document.getElementById('load-more').addEventListener('click', async () => {
-        if (loadingNewTweets || timeline.data.length === 0) return;
+        if (loadingNewTweets || (timeline.data.length === 0 && !cursorBottom)) return;
+        let version = timelineVersion;
+        let source = getTimelineSource();
         loadingNewTweets = true;
         document.getElementById('load-more').innerText = `${LOC.loading.message}...`;
         let tl;
         try {
-            if(vars.timelineType.startsWith('list-')) tl = await API.list.getTweets(vars.timelineType.split('-')[1], cursorBottom, 50);
-            else if(vars.timelineType.startsWith('search-')) tl = await API.search.adaptiveV2({
-                rawQuery: decodeURIComponent(vars.timelineType.split('-').slice(1).join('-')),
-                count: 50,
-                querySource: 'typed_query',
-                product: "Latest",
-                cursor: cursorBottom
-            });
-            else switch(vars.timelineType) {
-                case 'algo':
-                    tl = await API.timeline.getAlgorithmicalV2(cursorBottom, 50, pendingSeenTweetIds);
-                    pendingSeenTweetIds = [];
-                    break;
-                case 'popular-from-follows': tl = await API.timeline.getPopularFromFollows(cursorBottom, 50); break;
-                default: tl = await API.timeline.getChronologicalV2(cursorBottom); break;
+            if(source.filters && !cursorBottom) tl = { list: [] };
+            else tl = await fetchTimeline(source, { cursor: cursorBottom, count: 50, maxPages: 5 });
+            if(version !== timelineVersion) {
+                document.getElementById('load-more').innerText = LOC.load_more.message;
+                loadingNewTweets = false;
+                return;
             }
             cursorBottom = tl.cursorBottom;
             tl = tl.list.filter(t => !seenTweets.includes(t.id_str));
             for(let t of tl) {
                 seenTweets.push(t.id_str);
             }
-            if(vars.timelineType === 'chrono-retweets') {
-                tl = tl.filter(t => t.retweeted_status);
-            } else if(vars.timelineType === 'chrono-no-retweets') {
-                tl = tl.filter(t => !t.retweeted_status);
-            }
+            autoLoadPaused = !!source.filters && tl.length === 0;
         } catch (e) {
             console.error(e);
             document.getElementById('load-more').innerText = LOC.load_more.message;
@@ -1191,56 +1207,228 @@ setTimeout(async () => {
         });
     }
 
-    document.getElementById('timeline-type-right').value = vars.timelineType;
-    document.getElementById('timeline-type-center').value = vars.timelineType;
-    document.getElementById('timeline-type-right').addEventListener('change', e => {
-        if(e.target.value === 'manage-searches') {
-            e.target.value = vars.timelineType;
-            createManageSearchesModal();
-            return;
-        }
-        chrome.storage.sync.set({
-            timelineType: e.target.value
-        }, () => {
-            vars.timelineType = e.target.value;
-            document.getElementById('timeline-type-center').value = vars.timelineType;
-            timeline.data = [];
-            timeline.dataToUpdate = [];
-            timeline.toBeUpdated = 0;
-            seenThreads = [];
-            seenTweets = [];
-            cursorBottom = undefined;
-            cursorTop = undefined;
+    let timelineSelects = ['timeline-type-right', 'timeline-type-center'].map(id => document.getElementById(id));
 
-            window.scrollTo(0, 0);
-            renderNewTweetsButton();
-            updateTimeline();
-        });
-    })
-    document.getElementById('timeline-type-center').addEventListener('change', e => {
-        if(e.target.value === 'manage-searches') {
-            e.target.value = vars.timelineType;
-            createManageSearchesModal();
-            return;
-        }
-        chrome.storage.sync.set({
-            timelineType: e.target.value
-        }, () => {
-            vars.timelineType = e.target.value;
-            document.getElementById('timeline-type-right').value = vars.timelineType;
-            timeline.data = [];
-            timeline.dataToUpdate = [];
-            timeline.toBeUpdated = 0;
-            seenThreads = [];
-            seenTweets = [];
-            cursorBottom = undefined;
-            cursorTop = undefined;
+    function switchTimeline(type) {
+        vars.timelineType = type;
+        for(let select of timelineSelects) select.value = type;
+        timelineVersion++;
+        autoLoadPaused = false;
+        timeline.data = [];
+        timeline.dataToUpdate = [];
+        timeline.toBeUpdated = 0;
+        seenThreads = [];
+        seenTweets = [];
+        cursorBottom = undefined;
+        cursorTop = undefined;
 
-            window.scrollTo(0, 0);
-            renderNewTweetsButton();
-            updateTimeline();
+        window.scrollTo(0, 0);
+        renderNewTweetsButton();
+        updateTimeline();
+    }
+    function renderCustomTimelineOptions() {
+        for(let select of timelineSelects) {
+            select.querySelectorAll('.custom-timeline-option').forEach(o => o.remove());
+            let algoOption = select.querySelector('option[value="algo"]');
+            algoOption.hidden = algoOption.disabled = isAlgoDisabled();
+            let createOption = select.querySelector('option[value="create-timeline"]');
+            for(let customTimeline of vars.customTimelines) {
+                if(customTimeline.base === 'algo' && isAlgoDisabled()) continue;
+                let option = new Option(getCustomTimelineName(customTimeline), `custom-${customTimeline.id}`);
+                option.className = 'custom-timeline-option';
+                createOption.before(option);
+            }
+            if(vars.timelineType.startsWith('custom-')) {
+                let option = new Option(`${LOC.edit_timeline.message}...`, 'edit-timeline');
+                option.className = 'custom-timeline-option';
+                createOption.after(option);
+            }
+            select.value = vars.timelineType;
+        }
+    }
+    function saveCustomTimelines(update, timelineType) {
+        return new Promise((resolve, reject) => {
+            chrome.storage.sync.get(['customTimelines'], data => {
+                let customTimelines = update(data.customTimelines || []);
+                chrome.storage.sync.set({ customTimelines, timelineType }, () => {
+                    if(chrome.runtime.lastError) return reject(chrome.runtime.lastError.message);
+                    vars.customTimelines = customTimelines;
+                    vars.timelineType = timelineType;
+                    renderCustomTimelineOptions();
+                    switchTimeline(timelineType);
+                    resolve();
+                });
+            });
         });
+    }
+    function createTimelineModal(existing) {
+        let filters = existing ? existing.filters : {};
+        let modal = createModal(html`
+            <h3 class="nice-header">${existing ? LOC.edit_timeline.message : LOC.create_timeline.message}</h3>
+            <form class="custom-timeline-form">
+                <label for="ct-name">${LOC.name.message}</label>
+                <input type="text" id="ct-name" maxlength="50">
+                <label for="ct-base">${LOC.timeline_base.message}</label>
+                <select id="ct-base"></select>
+                <label for="ct-query" class="ct-query-row">${LOC.search.message}</label>
+                <input type="text" id="ct-query" class="ct-query-row">
+                <div class="ct-filters"></div>
+                <label for="ct-allWords">${LOC.all_these_words.message}</label>
+                <input type="text" id="ct-allWords">
+                <label for="ct-anyWords">${LOC.any_words.message}</label>
+                <input type="text" id="ct-anyWords">
+                <label for="ct-noWords">${LOC.not_these_words.message}</label>
+                <input type="text" id="ct-noWords">
+                <label for="ct-minLikes">${LOC.min_favorites.message}</label>
+                <input type="number" id="ct-minLikes" min="0" step="1">
+                <label for="ct-minRetweets">${LOC.min_retweets.message}</label>
+                <input type="number" id="ct-minRetweets" min="0" step="1">
+                <div class="ct-buttons">
+                    <button type="submit" class="nice-button" id="ct-save">${existing ? LOC.save.message : LOC.create.message}</button>
+                    <button type="button" class="nice-button nice-red-button" id="ct-delete">${LOC.delete.message}</button>
+                </div>
+            </form>
+        `, 'custom-timeline-modal');
+        let field = name => modal.querySelector(`#ct-${name}`);
+        let base = field('base');
+        let query = field('query');
+
+        for(let key in TIMELINE_BASES) {
+            if(key === 'algo' && isAlgoDisabled()) continue;
+            base.add(new Option(LOC[TIMELINE_BASES[key]].message, key));
+        }
+        base.add(new Option(LOC.search.message, 'search'));
+        let listGroup = document.createElement('optgroup');
+        listGroup.label = LOC.lists.message;
+        let addList = (id, name) => {
+            let option = new Option(name, `list-${id}`);
+            listGroup.appendChild(option);
+            if(!listGroup.parentElement) base.appendChild(listGroup);
+        };
+        if(existing && existing.base === 'list') addList(existing.listId, existing.listName);
+        API.list.getMyLists().then(lists => {
+            for(let list of [...lists].sort((a, b) => a.name.localeCompare(b.name))) {
+                if(existing && existing.listId === list.id_str) continue;
+                addList(list.id_str, list.name);
+            }
+        }).catch(e => console.error(e));
+
+        let filtersContainer = modal.querySelector('.ct-filters');
+        for(let key in TIMELINE_FILTERS) {
+            let label = document.createElement('label');
+            label.htmlFor = `ct-${key}`;
+            label.innerText = LOC[key].message;
+            let select = document.createElement('select');
+            select.id = `ct-${key}`;
+            for(let value of TIMELINE_FILTERS[key]) {
+                select.add(new Option(LOC[`filter_${value}`].message, value === 'show' ? '' : value));
+            }
+            select.value = filters[key] || '';
+            filtersContainer.before(label, select);
+        }
+        filtersContainer.remove();
+
+        let inputs = ['allWords', 'anyWords', 'noWords', 'minLikes', 'minRetweets'];
+        for(let key of inputs) field(key).value = filters[key] || '';
+        if(existing) {
+            field('name').value = existing.name;
+            base.value = existing.base === 'list' ? `list-${existing.listId}` : existing.base;
+            query.value = existing.query || '';
+        }
+
+        let updateBase = () => {
+            let isSearch = base.value === 'search';
+            modal.querySelectorAll('.ct-query-row').forEach(e => e.hidden = !isSearch);
+            query.required = isSearch;
+            field('retweets').hidden = isSearch;
+            modal.querySelector('label[for="ct-retweets"]').hidden = isSearch;
+        };
+        base.addEventListener('change', updateBase);
+        updateBase();
+
+        modal.querySelector('form').addEventListener('submit', async e => {
+            e.preventDefault();
+            if(base.value === 'search' && !query.value.trim()) return query.focus();
+
+            let customTimeline = {
+                id: existing ? existing.id : Date.now().toString(36),
+                name: field('name').value.trim(),
+                base: base.value,
+                filters: {}
+            };
+            if(base.value.startsWith('list-')) {
+                customTimeline.base = 'list';
+                customTimeline.listId = base.value.slice('list-'.length);
+                customTimeline.listName = base.selectedOptions[0].text;
+            } else if(base.value === 'search') {
+                customTimeline.query = query.value.trim();
+            }
+            for(let key of [...Object.keys(TIMELINE_FILTERS), ...inputs]) {
+                if(key === 'retweets' && base.value === 'search') continue;
+                let value = field(key).value.trim();
+                if(key.startsWith('min')) value = +value;
+                if(value) customTimeline.filters[key] = value;
+            }
+
+            field('save').disabled = true;
+            try {
+                await saveCustomTimelines(customTimelines => {
+                    let index = customTimelines.findIndex(t => t.id === customTimeline.id);
+                    if(index === -1) customTimelines.push(customTimeline);
+                    else customTimelines[index] = customTimeline;
+                    return customTimelines;
+                }, `custom-${customTimeline.id}`);
+                modal.removeModal();
+            } catch(e) {
+                console.error(e);
+                alert(e);
+                field('save').disabled = false;
+            }
+        });
+        field('delete').hidden = !existing;
+        field('delete').addEventListener('click', async () => {
+            if(!confirm(LOC.delete_timeline_sure.message)) return;
+            try {
+                await saveCustomTimelines(customTimelines => customTimelines.filter(t => t.id !== existing.id), 'chrono');
+                modal.removeModal();
+            } catch(e) {
+                console.error(e);
+                alert(e);
+            }
+        });
+        field('name').focus();
+    }
+
+    renderCustomTimelineOptions();
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if(area !== 'sync' || (!changes.disableAlgoTimeline && !changes.algoBlockedUntil)) return;
+        let wasAlgo = getTimelineSource().base === 'algo';
+        if(changes.disableAlgoTimeline) vars.disableAlgoTimeline = changes.disableAlgoTimeline.newValue;
+        if(changes.algoBlockedUntil) vars.algoBlockedUntil = changes.algoBlockedUntil.newValue;
+        let switchToChrono = wasAlgo && isAlgoDisabled();
+        if(switchToChrono) {
+            vars.timelineType = 'chrono';
+            chrome.storage.sync.set({ timelineType: 'chrono' }, () => {});
+        }
+        renderCustomTimelineOptions();
+        if(switchToChrono) switchTimeline('chrono');
     });
+    for(let select of timelineSelects) {
+        select.addEventListener('change', () => {
+            let type = select.value;
+            if(['manage-searches', 'create-timeline', 'edit-timeline'].includes(type)) {
+                select.value = vars.timelineType;
+                if(type === 'manage-searches') createManageSearchesModal();
+                else createTimelineModal(type === 'edit-timeline' ? getTimelineSource() : undefined);
+                return;
+            }
+            chrome.storage.sync.set({ timelineType: type }, () => {
+                vars.timelineType = type;
+                renderCustomTimelineOptions();
+                switchTimeline(type);
+            });
+        });
+    }
     API.list.getMyLists().then(lists => {
         let timelineTypeRight = document.getElementById('timeline-type-right');
         let timelineTypeCenter = document.getElementById('timeline-type-center');
@@ -1368,7 +1556,7 @@ setTimeout(async () => {
     setInterval(updateUserData, 60000 * 3);
     let timer = 0;
     setInterval(() => {
-        if(!vars.timelineType.startsWith('chrono')) {
+        if(getTimelineSource().base !== 'chrono') {
             // don't waste precious API calls
             if(timer === 0) {
                 timer = 1;
@@ -1380,7 +1568,7 @@ setTimeout(async () => {
             updateTimeline('prepend');
         }
     }, 80000);
-    if(vars.timelineType.startsWith('chrono')) {
+    if(getTimelineSource().base === 'chrono') {
         setInterval(async () => {
             let tweets = (await API.timeline.getChronologicalV2()).list;
             for(let i = 0; i < timeline.dataToUpdate.length; i++) {

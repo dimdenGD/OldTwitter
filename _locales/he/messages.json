@@ -530,9 +530,6 @@
     "algo": {
         "message": "אלגוריתמי"
     },
-    "timeline_type": {
-        "message": "סוג ציר זמן"
-    },
     "show_topic_tweets": {
         "message": "הצג ציוצי נושא (אלגוריתמי בלבד) "
     },

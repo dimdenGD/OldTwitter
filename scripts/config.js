@@ -57,6 +57,41 @@ let LANGUAGE = navigator.language.replace("-", "_");
 let vars;
 let varsResolve,
     varsPromise = new Promise((resolve) => (varsResolve = resolve));
+function isAlgoBlocked(data = vars) {
+    return data.algoBlockedUntil > Date.now();
+}
+function isAlgoDisabled(data = vars) {
+    return !!data.disableAlgoTimeline || isAlgoBlocked(data);
+}
+function backupAlgoBlock(until) {
+    try {
+        localStorage.algoBlockedUntil = until;
+    } catch (e) {
+        console.error(e);
+    }
+}
+function restoreAlgoBlock(data) {
+    let backup = 0;
+    try {
+        backup = +localStorage.algoBlockedUntil || 0;
+    } catch (e) {
+        console.error(e);
+    }
+    let synced = data.algoBlockedUntil || 0;
+    if (backup > synced && backup > Date.now()) {
+        data.disableAlgoTimeline = true;
+        data.algoBlockedUntil = backup;
+        chrome.storage.sync.set(
+            {
+                disableAlgoTimeline: true,
+                algoBlockedUntil: backup,
+            },
+            () => {}
+        );
+    } else if (synced > backup && isAlgoBlocked(data)) {
+        backupAlgoBlock(synced);
+    }
+}
 async function loadVars() {
     vars = await new Promise((resolve) => {
         chrome.storage.sync.get(
@@ -69,6 +104,9 @@ async function loadVars() {
                 "enableTwemoji",
                 "chronologicalTL",
                 "timelineType",
+                "customTimelines",
+                "disableAlgoTimeline",
+                "algoBlockedUntil",
                 "showTopicTweets",
                 "darkMode",
                 "disableHotkeys",
@@ -252,6 +290,42 @@ async function loadVars() {
                         () => {}
                     );
                 }
+                if (!Array.isArray(data.customTimelines)) {
+                    data.customTimelines = [];
+                }
+                if (
+                    data.timelineType === "chrono-no-retweets" ||
+                    data.timelineType === "chrono-retweets"
+                ) {
+                    let id = data.timelineType;
+                    if (!data.customTimelines.some((t) => t.id === id)) {
+                        data.customTimelines.push({
+                            id,
+                            name: "",
+                            base: "chrono",
+                            filters: {
+                                retweets: id === "chrono-retweets" ? "only" : "hide",
+                            },
+                        });
+                    }
+                    data.timelineType = `custom-${id}`;
+                    chrome.storage.sync.set(
+                        {
+                            customTimelines: data.customTimelines,
+                            timelineType: data.timelineType,
+                        },
+                        () => {}
+                    );
+                }
+                if (
+                    typeof data.timelineType === "string" &&
+                    data.timelineType.startsWith("custom-") &&
+                    !data.customTimelines.some(
+                        (t) => `custom-${t.id}` === data.timelineType
+                    )
+                ) {
+                    data.timelineType = "chrono";
+                }
                 if (typeof data.timelineType !== "string") {
                     let type;
                     if (typeof data.chronologicalTL === "boolean") {
@@ -272,6 +346,24 @@ async function loadVars() {
                     chrome.storage.sync.set(
                         {
                             timelineType: "algo",
+                        },
+                        () => {}
+                    );
+                }
+                restoreAlgoBlock(data);
+                if (
+                    isAlgoDisabled(data) &&
+                    (data.timelineType === "algo" ||
+                        data.customTimelines.some(
+                            (t) =>
+                                t.base === "algo" &&
+                                `custom-${t.id}` === data.timelineType
+                        ))
+                ) {
+                    data.timelineType = "chrono";
+                    chrome.storage.sync.set(
+                        {
+                            timelineType: "chrono",
                         },
                         () => {}
                     );
