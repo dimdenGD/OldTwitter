@@ -1497,6 +1497,12 @@ class TweetViewer {
             });
         }
         console.log(t);
+        let bodyHTML = "";
+        if (full_text) {
+            bodyHTML = options.mainTweet
+                ? await renderTweetBodyHTML(t)
+                : await renderShortenedTweetBodyHTML(t);
+        }
         let avatarFallback = vars.useOldDefaultProfileImage
             ? chrome.runtime.getURL(
                   `images/default_profile_images/default_profile_bigger.png`
@@ -1588,9 +1594,7 @@ class TweetViewer {
                     <span class="tweet-body-text-span"
                         >${vars.useOldStyleReply
                             ? /*html*/ mentionedUserText
-                            : ""}${full_text
-                            ? await renderTweetBodyHTML(t)
-                            : ""}</span
+                            : ""}${bodyHTML}</span
                     >
                 </div>
                 ${!isMatchingLanguage
@@ -1797,7 +1801,7 @@ class TweetViewer {
                                   >${vars.useOldStyleReply
                                       ? quoteMentionedUserText
                                       : ""}${t.quoted_status.full_text
-                                      ? await renderTweetBodyHTML(t, true)
+                                      ? await renderShortenedTweetBodyHTML(t, true)
                                       : ""}</span
                               >
                               ${t.quoted_status.extended_entities &&
@@ -2886,6 +2890,10 @@ class TweetViewer {
         const tweetBodyQuoteText = tweet.getElementsByClassName(
             "tweet-body-text-quote"
         )[0];
+        addShowMoreButton(tweetBodyText, t);
+        if (tweetBodyQuoteText) {
+            addShowMoreButton(tweetBodyQuoteText, t.quoted_status);
+        }
 
         const tweetReplyCancel =
             tweet.getElementsByClassName("tweet-reply-cancel")[0];
@@ -3220,19 +3228,19 @@ class TweetViewer {
                     } else {
                         translatedMessage = `${LOC.translated_from.message} [${translated.translated_lang}]`;
                     }
-                    if (translated.text.length > 600) {
-                        translated.text =
-                            translated.text.substring(0, 600) + "...";
-                    }
+                    const translatedHTML = renderQuoteTranslationHTML(
+                        translated.text,
+                        tweetBodyQuoteText,
+                        t.quoted_status
+                    );
                     if (hideOriginalLanguages) {
                         translatedMessage = "";
                         tweetBodyQuoteText.innerHTML = "";
                     }
                     tweetBodyQuoteText.innerHTML +=
                         `<span class="translated-from" style="margin-bottom:3px">${translatedMessage}:</span>` +
-                        `<span class="tweet-translated-text" style="color:var(--default-text-color)!important">${escapeHTML(
-                            translated.text
-                        )}</span>`;
+                        `<span class="tweet-translated-text" style="color:var(--default-text-color)!important">${translatedHTML}</span>`;
+                    removeUnneededShowMoreButton(tweetBodyQuoteText);
                     if (vars.enableTwemoji) twemoji.parse(tweetBodyQuoteText);
                 });
                 if (
@@ -3307,8 +3315,10 @@ class TweetViewer {
 
                 let translatedText = document.createElement("span");
                 translatedText.classList.add("tweet-translated-text");
-                translatedText.innerHTML = await renderTweetBodyHTML(
-                    translatedT
+                const translatedHTML = await renderTweetBodyHTML(translatedT);
+                translatedText.innerHTML = shortenTranslationHTML(
+                    translatedHTML,
+                    tweetBodyText
                 );
                 if (hideOriginalLanguages) {
                     tweetBodyText.innerHTML = "";
@@ -3320,6 +3330,7 @@ class TweetViewer {
                         translatedText
                     );
                 }
+                removeUnneededShowMoreButton(tweetBodyText);
                 if (vars.enableTwemoji) twemoji.parse(tweetBodyText);
             });
             if (

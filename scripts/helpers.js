@@ -841,6 +841,13 @@ function escapeHTML(unsafe) {
         .replaceAll(">", "&gt;"));
 }
 
+function unescapeHTML(text) {
+    return text
+        .replaceAll("&lt;", "<")
+        .replaceAll("&gt;", ">")
+        .replaceAll("&amp;", "&");
+}
+
 function getTweetPlainText(t) {
     let text = Array.from(t.full_text)
         .slice(...(t.display_text_range || []))
@@ -851,11 +858,7 @@ function getTweetPlainText(t) {
     if (t.entities.media) {
         for (let m of t.entities.media) text = text.replace(m.url, "");
     }
-    return text
-        .replaceAll("&lt;", "<")
-        .replaceAll("&gt;", ">")
-        .replaceAll("&amp;", "&")
-        .trim();
+    return unescapeHTML(text).trim();
 }
 
 async function playVideoFromOverlay(vid, overlay) {
@@ -955,6 +958,9 @@ async function refreshTweet(t, tweet, render, tweetList) {
     if (!data) return toast.error(LOC.something_went_wrong.message);
 
     let newT = { ...t, ...data };
+    if (newT.quoted_status && t.quoted_status) {
+        newT.quoted_status.isTextExpanded = t.quoted_status.isTextExpanded;
+    }
     let oldOptions = t.options || {};
     let options = { ...oldOptions, noInsert: true, ignoreSeen: true };
     let newTweet = await render(newT, tweet.parentElement, options);
@@ -1275,6 +1281,130 @@ async function renderTweetBodyHTML(t, is_quoted) {
     }
     return result;
 }
+async function renderShortenedTweetBodyHTML(t, is_quoted) {
+    const tweetHTML = await renderTweetBodyHTML(t, is_quoted);
+    const renderedTweet = is_quoted ? t.quoted_status : t;
+    if (
+        !vars.shortenLongTweets ||
+        renderedTweet.isTextExpanded ||
+        !isOverTweetLimit(renderedTweet)
+    ) {
+        return tweetHTML;
+    }
+    return shortenTweetHTML(tweetHTML);
+}
+
+function isOverTweetLimit(t) {
+    const visibleText = Array.from(t.full_text)
+        .slice(...(t.display_text_range || []))
+        .join("");
+    return twttr.txt.parseTweet(unescapeHTML(visibleText)).weightedLength > 280;
+}
+
+function shortenTweetHTML(tweetHTML) {
+    const template = htmlToNodes(tweetHTML);
+    const content = template.content;
+    const textNodes = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
+    while (textNodes.nextNode()) {
+        textNodes.currentNode.data = textNodes.currentNode.data.normalize();
+    }
+    const countedText = content.textContent.replace(/[\uFFFE\uFEFF\uFFFF]/g, " ");
+    const parsedText = twttr.txt.parseTweet(countedText);
+    if (parsedText.weightedLength <= 280) return tweetHTML;
+
+    let visibleText = countedText.slice(0, parsedText.validRangeEnd + 1);
+    const isCutInsideWord = /\S/.test(countedText[visibleText.length]);
+    if (isCutInsideWord) {
+        visibleText = visibleText.replace(
+            /\s[^\s\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}]{1,30}$/u,
+            ""
+        );
+    }
+    let cutPosition = visibleText.trimEnd().length;
+    textNodes.currentNode = content;
+    let cutNode = textNodes.nextNode();
+    while (cutPosition > cutNode.length) {
+        cutPosition -= cutNode.length;
+        cutNode = textNodes.nextNode();
+    }
+
+    const hiddenRange = document.createRange();
+    const cutLink = cutNode.parentElement?.closest("a");
+    if (cutLink && cutPosition === cutNode.length) {
+        hiddenRange.setStartAfter(cutLink);
+    } else if (cutLink) {
+        hiddenRange.setStartBefore(cutLink);
+    } else {
+        hiddenRange.setStart(cutNode, cutPosition);
+    }
+    hiddenRange.setEndAfter(content.lastChild);
+
+    const hiddenText = document.createElement("span");
+    hiddenText.className = "tweet-hidden-text";
+    hiddenText.hidden = true;
+    hiddenText.append(hiddenRange.extractContents());
+
+    const ellipsis = document.createElement("span");
+    ellipsis.className = "tweet-text-ellipsis";
+    ellipsis.innerText = "…";
+
+    content.append(ellipsis, hiddenText);
+    return template.innerHTML;
+}
+
+function isTweetTextShortened(textElement) {
+    return textElement.querySelector(".tweet-hidden-text[hidden]") !== null;
+}
+
+function shortenTranslationHTML(translatedHTML, originalTextElement) {
+    if (!isTweetTextShortened(originalTextElement)) return translatedHTML;
+    return shortenTweetHTML(translatedHTML);
+}
+
+function renderQuoteTranslationHTML(translatedText, quoteTextElement, quote) {
+    const isLongQuote =
+        quote.isTextExpanded || isTweetTextShortened(quoteTextElement);
+    if (!isLongQuote && translatedText.length > 600) {
+        translatedText = translatedText.substring(0, 600) + "...";
+    }
+    return shortenTranslationHTML(escapeHTML(translatedText), quoteTextElement);
+}
+
+function addShowMoreButton(textElement, t) {
+    if (!isTweetTextShortened(textElement)) return;
+    const button = document.createElement("span");
+    button.className = "tweet-button tweet-show-more";
+    button.innerText = LOC.show_more.message;
+    button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        t.isTextExpanded = true;
+        for (let ellipsis of textElement.querySelectorAll(
+            ".tweet-text-ellipsis"
+        )) {
+            ellipsis.remove();
+        }
+        for (let hiddenText of textElement.querySelectorAll(
+            ".tweet-hidden-text"
+        )) {
+            hiddenText.hidden = false;
+        }
+        const revealedText = textElement.querySelector(".tweet-hidden-text");
+        revealedText.tabIndex = -1;
+        revealedText.focus({ preventScroll: true });
+        button.remove();
+    });
+    textElement.after(button);
+}
+
+function removeUnneededShowMoreButton(textElement) {
+    if (isTweetTextShortened(textElement)) return;
+    const nextElement = textElement.nextElementSibling;
+    if (nextElement && nextElement.classList.contains("tweet-show-more")) {
+        nextElement.remove();
+    }
+}
+
 function arrayInsert(arr, index, value) {
     return [...arr.slice(0, index), value, ...arr.slice(index)];
 }
@@ -4050,6 +4180,10 @@ async function appendTweet(t, timelineContainer, options = {}) {
         const tweetBodyQuoteText = tweet.getElementsByClassName(
             "tweet-body-text-quote"
         )[0];
+        addShowMoreButton(tweetBodyText, t);
+        if (tweetBodyQuoteText) {
+            addShowMoreButton(tweetBodyQuoteText, t.quoted_status);
+        }
         const tweetDeleteBookmark = tweet.getElementsByClassName(
             "tweet-delete-bookmark"
         )[0];
@@ -4425,19 +4559,19 @@ async function appendTweet(t, timelineContainer, options = {}) {
                     } else {
                         translatedMessage = `${LOC.translated_from.message} [${translated.translated_lang}]`;
                     }
-                    if (translated.text.length > 600) {
-                        translated.text =
-                            translated.text.substring(0, 600) + "...";
-                    }
+                    const translatedHTML = renderQuoteTranslationHTML(
+                        translated.text,
+                        tweetBodyQuoteText,
+                        t.quoted_status
+                    );
                     if (hideOriginalLanguages) {
                         translatedMessage = "";
                         tweetBodyQuoteText.innerHTML = "";
                     }
                     tweetBodyQuoteText.innerHTML +=
                         `<span class="translated-from" style="margin-bottom:3px">${translatedMessage}:</span>` +
-                        `<span class="tweet-translated-text" style="color:var(--default-text-color)!important">${escapeHTML(
-                            translated.text
-                        )}</span>`;
+                        `<span class="tweet-translated-text" style="color:var(--default-text-color)!important">${translatedHTML}</span>`;
+                    removeUnneededShowMoreButton(tweetBodyQuoteText);
                     if (vars.enableTwemoji) twemoji.parse(tweetBodyQuoteText);
                 });
                 if (
@@ -4517,8 +4651,10 @@ async function appendTweet(t, timelineContainer, options = {}) {
 
                 let translatedText = document.createElement("span");
                 translatedText.classList.add("tweet-translated-text");
-                translatedText.innerHTML = await renderTweetBodyHTML(
-                    translatedT
+                const translatedHTML = await renderTweetBodyHTML(translatedT);
+                translatedText.innerHTML = shortenTranslationHTML(
+                    translatedHTML,
+                    tweetBodyText
                 );
                 if (hideOriginalLanguages) {
                     tweetBodyText.innerHTML = "";
@@ -4530,6 +4666,7 @@ async function appendTweet(t, timelineContainer, options = {}) {
                         translatedText
                     );
                 }
+                removeUnneededShowMoreButton(tweetBodyText);
                 if (vars.enableTwemoji) twemoji.parse(tweetBodyText);
             });
             if (

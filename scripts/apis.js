@@ -104,6 +104,23 @@ function parseNoteTweet(result) {
     return { text, entities };
 }
 
+function useFullQuoteText(quoteResult) {
+    if (!vars.shortenLongTweets) return;
+    if (!quoteResult.note_tweet?.note_tweet_results) return;
+    const note = parseNoteTweet(quoteResult);
+    if (!note.text || !note.entities) return;
+
+    const quote = quoteResult.legacy;
+    let visibleStart = quote.display_text_range?.[0] ?? 0;
+    const replyMentions = Array.from(quote.full_text)
+        .slice(0, visibleStart)
+        .join("");
+    if (!note.text.startsWith(replyMentions)) visibleStart = 0;
+    quote.full_text = note.text;
+    quote.entities = note.entities;
+    quote.display_text_range = [visibleStart, Array.from(note.text).length];
+}
+
 function updateElementsStats(tweet) {
     let tr = tweet;
     if (tweet.retweeted_status) {
@@ -304,6 +321,7 @@ function parseTweet(res) {
             result.legacy.quoted_status =
                 result.quoted_status_result.result.legacy;
             if (result.legacy.quoted_status) {
+                useFullQuoteText(result.quoted_status_result.result);
 
                 const qur = result.quoted_status_result.result.core.user_results.result;
                 const qu = qur.legacy;
@@ -351,6 +369,8 @@ function parseTweet(res) {
             result.legacy.quoted_status =
                 result.quoted_status_result.result.tweet.legacy;
             if (result.legacy.quoted_status) {
+                useFullQuoteText(result.quoted_status_result.result.tweet);
+
                 const qur = result.quoted_status_result.result.tweet.core.user_results.result;
                 const qu = qur.legacy;
                 if(qur?.location?.location) qu.location = qur.location.location;
@@ -464,6 +484,7 @@ function parseTweet(res) {
         }
         tweet.quoted_status = result.legacy;
         if (tweet.quoted_status) {
+            useFullQuoteText(result);
             tweet.quoted_status.user = result.core.user_results.result.legacy;
             if (!tweet.quoted_status.user) {
                 delete tweet.quoted_status;

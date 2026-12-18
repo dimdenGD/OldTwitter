@@ -2167,6 +2167,22 @@ emoji-picker {
     margin-right: 5px;
     vertical-align: text-bottom;
 }
+.tweet-show-more {
+    display: block;
+    width: fit-content;
+    color: var(--link-color);
+    cursor: pointer;
+    font-size: 14px;
+}
+.tweet-show-more:hover {
+    text-decoration: underline;
+}
+.tweet-body-text-quote.rtl + .tweet-show-more {
+    margin-left: auto;
+}
+.tweet-show-more + br {
+    display: none;
+}
 .translated-from:before {
     vertical-align: unset;
     position: relative;
