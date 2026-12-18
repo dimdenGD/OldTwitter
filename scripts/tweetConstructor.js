@@ -328,7 +328,7 @@ async function constructQuotedTweet(
     if (t.quoted_status.full_text) {
         // XXX: renderTweetBodyHTML returns html. To refactor later.
         textBodySpan.push(
-            htmlToNodes(await renderTweetBodyHTML(t, true)).content
+            htmlToNodes(await renderShortenedTweetBodyHTML(t, true)).content
         );
     }
     const bodyElement = elNew(
@@ -720,9 +720,10 @@ async function constructTweet(t, tweetConstructorArgs, options = {}) {
             bodyTextChildren.push(" ");
         }
         // XXX: renderTweetBodyHTML returns html. To refactor later.
-        bodyTextChildren.push(
-            htmlToNodes(await renderTweetBodyHTML(t)).content
-        );
+        const bodyHTML = options.mainTweet
+            ? await renderTweetBodyHTML(t)
+            : await renderShortenedTweetBodyHTML(t);
+        bodyTextChildren.push(htmlToNodes(bodyHTML).content);
     }
 
     const body_node = elNew(

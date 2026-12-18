@@ -289,6 +289,7 @@ setTimeout(async () => {
     let blockGrokEdit = document.getElementById('block-grok-edit');
     let mediaCarousel = document.getElementById('media-carousel');
     let noBigFont = document.getElementById('no-big-font');
+    let shortenLongTweets = document.getElementById('shorten-long-tweets');
     let language = document.getElementById('language');
     let autoplayVideos = document.getElementById('autoplay-videos');
     let displaySensitiveContent = document.getElementById('display-sensitive-content');
@@ -776,6 +777,12 @@ setTimeout(async () => {
             roundAvatarBus.postMessage(roundAvatars.checked);
         });
     });
+    shortenLongTweets.addEventListener('change', () => {
+        chrome.storage.sync.set({
+            shortenLongTweets: shortenLongTweets.checked
+        }, () => { });
+        chrome.storage.local.set({ tweetReplies: {}, tweetDetails: {} }, () => { });
+    });
     noBigFont.addEventListener('change', () => {
         chrome.storage.sync.set({
             noBigFont: noBigFont.checked
@@ -1151,6 +1158,7 @@ setTimeout(async () => {
     disableLikeHotkey.checked = !!vars.disableLikeHotkey;
     disableFindHotkey.checked = !!vars.disableFindHotkey;
     noBigFont.checked = !!vars.noBigFont;
+    shortenLongTweets.checked = !!vars.shortenLongTweets;
     autoplayVideos.checked = !!vars.autoplayVideos;
     displaySensitiveContent.checked = !!vars.displaySensitiveContent;
     seeTweetViews.checked = !!vars.seeTweetViews;

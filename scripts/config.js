@@ -187,7 +187,8 @@ async function loadVars() {
                 "newGallery",
                 "useXChat",
                 "blockGrokEdit",
-                "mediaCarousel"
+                "mediaCarousel",
+                "shortenLongTweets"
             ],
             (data) => {
                 // default variables
