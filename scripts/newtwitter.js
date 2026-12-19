@@ -5,6 +5,16 @@ searchParams.delete("newtwitter");
 cleanUrl.search = searchParams.toString();
 r.href = cleanUrl.toString();
 setInterval(() => {
+    if (!r.isConnected) {
+        let hidden = r.hidden;
+        r = document.createElement("a");
+        r.textContent = chrome.i18n.getMessage("open_oldtwitter") || "Open this page in OldTwitter";
+        r.style.cssText =
+            "position: fixed; top: 0; right: 10px; padding: 0.5em; background: #fff; color: #000; font-family: Arial, sans-serif;border-radius:3px;";
+        r.hidden = hidden;
+        document.body.appendChild(r);
+    }
+
     let hrefUrl = new URL(location.href);
     let searchParams = new URLSearchParams(hrefUrl.search);
     searchParams.delete("newtwitter");
