@@ -85,6 +85,7 @@ setTimeout(() => {
                         <ul>
                             <li>Added ability to create custom timelines.</li>
                             <li>Added ability to disable algorithmical timeline and block enabling it back for specified time.</li>
+                            <li>Added a setting to shorten long tweets.</li>
                             <li>Fixed X Chat styling.</li>
                         </ul>
                     </span>
