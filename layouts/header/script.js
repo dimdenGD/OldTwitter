@@ -1413,7 +1413,13 @@ let userDataFunction = async user => {
             return;
         }
         inboxOpened = true;
-        location.hash = '#dm';
+        const isSearch = location.pathname === '/search' || location.pathname === '/search/';
+        if(isSearch) {
+            // Search treats the hash as part of the query. Keep Back working without changing the URL.
+            history.pushState(history.state, '');
+        } else {
+            location.hash = '#dm';
+        }
 
         if(vars.useXChat) {
             modal = createModal(html`
@@ -1423,7 +1429,7 @@ let userDataFunction = async user => {
                     </div>
                 </div>
             `, "inbox-modal", () => {
-                if(location.hash === '#dm') {
+                if(!isSearch && location.hash === '#dm') {
                     history.replaceState({}, '', location.pathname);
                 }
                 tweetUrlToShareInDMs = null;
@@ -1493,7 +1499,7 @@ let userDataFunction = async user => {
                 <div class="new-message-results"></div>
             </div>
         `, "inbox-modal", () => {
-            if(location.hash === '#dm') {
+            if(!isSearch && location.hash === '#dm') {
                 history.replaceState({}, '', location.pathname);
             }
             tweetUrlToShareInDMs = null;
