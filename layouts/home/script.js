@@ -17,6 +17,7 @@ let cursorBottom, cursorTop;
 let repliesToIgnore = [];
 let timelineVersion = 0;
 let autoLoadPaused = false;
+const MAX_PENDING_TWEETS = 100;
 
 function fixTweetThreadLine() {
     let tweets = document.getElementsByClassName('tweet');
@@ -200,7 +201,7 @@ async function updateTimeline(mode = 'rewrite') {
     }
     s = s.value; tl = tl.value;
     if(mode === 'rewrite' || mode === 'append') cursorBottom = tl.cursorBottom;
-    if(mode === 'rewrite' || mode === 'prepend') cursorTop = tl.cursorTop;
+    if(mode === 'rewrite' || mode === 'prepend') cursorTop = tl.cursorTop || cursorTop;
 
     let suspended = tl.suspended;
 
@@ -236,10 +237,11 @@ async function updateTimeline(mode = 'rewrite') {
     else {
         if(mode === 'prepend') {
             if(tl) {
-                let dataIds = timeline.data.map(t => t.id_str);
-                tl = tl.filter(t => !dataIds.includes(t.id_str) || t.threadContinuation);
-                timeline.dataToUpdate = tl.concat(timeline.dataToUpdate);
-                timeline.toBeUpdated += tl.length;
+                let dataIds = new Set(timeline.data.map(t => t.id_str));
+                tl = tl.filter(t => !dataIds.has(t.id_str) || t.threadContinuation);
+                let newIds = new Set(tl.map(t => t.id_str));
+                timeline.dataToUpdate = tl.concat(timeline.dataToUpdate.filter(t => !newIds.has(t.id_str)));
+                timeline.toBeUpdated = timeline.dataToUpdate.length;
             }
             renderNewTweetsButton();
         }
@@ -369,6 +371,7 @@ async function renderTimeline(options = {}) {
             }
         }
     };
+    toRender = toRender.filter(t => t);
     if(options.mode === 'prepend' && toRender.length > 0) {
         let root = document.documentElement;
         let lastScrollHeight = root.scrollHeight;
@@ -403,7 +406,7 @@ function renderNewTweetsButton() {
         document.getElementById('new-tweets').hidden = false;
         document.getElementById('new-tweets').innerText = `${LOC.see_new_tweets.message}`;
         document.getElementById('new-tweets').setAttribute('aria-label', `${LOC.see_new_tweets.message} (${timeline.toBeUpdated})`);
-        if(vars.updateTimelineAutomatically) {
+        if(vars.updateTimelineAutomatically && !document.hidden) {
             setTimeout(() => {
                 document.getElementById('new-tweets').click();
             });
@@ -463,17 +466,10 @@ setTimeout(async () => {
         document.getElementById('new-tweets').addEventListener('click', e => {
             // only move focus when a person pressed it, not on automatic updates
             let userPressed = e.isTrusted || document.activeElement === e.currentTarget;
-            if(Date.now() - lastNewTweetPress > 60000 * 60 * 4) { // 4 hours
+            let tooManyTweets = timeline.dataToUpdate.length >= MAX_PENDING_TWEETS && !vars.keepTimelinePosition;
+            if(tooManyTweets || Date.now() - lastNewTweetPress > 60000 * 60 * 4) { // 4 hours
                 lastNewTweetPress = Date.now();
-                timeline.toBeUpdated = 0;
-                timeline.data = [];
-                timeline.dataToUpdate = [];
-                seenThreads = [];
-                seenTweets = [];
-                cursorBottom = undefined;
-                cursorTop = undefined;
-                renderNewTweetsButton();
-                updateTimeline();
+                switchTimeline(vars.timelineType);
                 return;
             }
             lastNewTweetPress = Date.now();
@@ -1553,8 +1549,12 @@ setTimeout(async () => {
     renderDiscovery();
     renderTrends();
     setInterval(updateUserData, 60000 * 3);
+    document.addEventListener('visibilitychange', () => {
+        if(!document.hidden && timeline.toBeUpdated > 0) renderNewTweetsButton();
+    });
     let timer = 0;
     setInterval(() => {
+        if(timeline.dataToUpdate.length >= MAX_PENDING_TWEETS) return;
         if(getTimelineSource().base !== 'chrono') {
             // don't waste precious API calls
             if(timer === 0) {
