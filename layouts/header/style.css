@@ -1899,6 +1899,7 @@ span.tweet-body-text {
     content: "\f179"
 }
 .tweet-translate-after {
+    position: relative;
     color: var(--light-gray);
     cursor: pointer;
     font-size: 12px;
@@ -1907,6 +1908,16 @@ span.tweet-body-text {
     float: right;
 }
 .tweet-translate-after:hover {
+    visibility: visible;
+}
+.tweet-translate-after::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -14px;
+    width: 40px;
+    height: 40px;
+    transform: translateY(-50%);
     visibility: visible;
 }
 .tweet-translate-after::after {
