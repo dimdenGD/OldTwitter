@@ -36,7 +36,7 @@ let pages = [
     },
     {
         name: "itl",
-        paths: ["/i/timeline"],
+        paths: ["/old/timeline", "/i/timeline"],
     },
     {
         name: "tweet",

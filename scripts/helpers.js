@@ -6232,7 +6232,7 @@ function renderNotification(n, options = {}) {
             ) {
                 if (n.icon.id === "bell_icon") {
                     let a = document.createElement("a");
-                    a.href = `/i/timeline?page=device_follow&nid=${n.id}`;
+                    a.href = `/old/timeline?page=device_follow&nid=${n.id}`;
                     document.body.appendChild(a);
                     a.click();
                     a.remove();
@@ -6242,7 +6242,7 @@ function renderNotification(n, options = {}) {
                         "user_liked_multiple_tweets"
                     ) {
                         let a = document.createElement("a");
-                        a.href = `/i/timeline?page=likes&nid=${n.id}`;
+                        a.href = `/old/timeline?page=likes&nid=${n.id}`;
                         document.body.appendChild(a);
                         a.click();
                         a.remove();
@@ -6259,7 +6259,7 @@ function renderNotification(n, options = {}) {
                     "users_added_you_to_lists"
                 ) {
                     let a = document.createElement("a");
-                    a.href = `/i/timeline?page=lists&nid=${n.id}`;
+                    a.href = `/old/timeline?page=lists&nid=${n.id}`;
                     document.body.appendChild(a);
                     a.click();
                     a.remove();
@@ -6340,14 +6340,14 @@ function renderNotification(n, options = {}) {
             if (e.button === 1) {
                 e.preventDefault();
                 if (n.icon.id === "bell_icon") {
-                    openInNewTab(`/i/timeline?page=device_follow&nid=${n.id}`);
+                    openInNewTab(`/old/timeline?page=device_follow&nid=${n.id}`);
                 } else if (n.icon.id === "heart_icon") {
-                    openInNewTab(`/i/timeline?page=likes&nid=${n.id}`);
+                    openInNewTab(`/old/timeline?page=likes&nid=${n.id}`);
                 } else if (
                     n.entry.clientEventInfo.element ===
                     "users_added_you_to_lists"
                 ) {
-                    openInNewTab(`/i/timeline?page=lists&nid=${n.id}`);
+                    openInNewTab(`/old/timeline?page=lists&nid=${n.id}`);
                 } else if (n.icon.id === "list_icon") {
                     openInNewTab(n.entry.content.notification.url.url);
                 } else if (
