@@ -689,5 +689,6 @@
     "block_algo_timeline": { "message": "Block enabling it back" },
     "block_algo_timeline_off": { "message": "Don't block" },
     "block_algo_timeline_sure": { "message": "You really won't be able to enable algorithmical timeline back for $TIME$, until $DATE$. This can't be undone, even reinstall won't help! Are you sure?", "placeholders": { "time": { "content": "1 week" }, "date": { "content": "July 1, 2026 at 12:00 PM" } } },
-    "algo_timeline_unblocks": { "message": "Unblocks on $DATE$", "placeholders": { "date": { "content": "July 1, 2026 at 12:00 PM" } } }
+    "algo_timeline_unblocks": { "message": "Unblocks on $DATE$", "placeholders": { "date": { "content": "July 1, 2026 at 12:00 PM" } } },
+    "background_not_responding": { "message": "OldTwitter can't start its background script. Restart your browser, or turn the extension off and on again." }
 }

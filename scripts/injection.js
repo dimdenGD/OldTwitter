@@ -579,6 +579,31 @@ async function switchDarkMode(enabled) {
     }
 }
 
+function showInjectError() {
+    let error = document.createElement("div");
+    error.style.cssText = "color: var(--default-text-color); margin-top: 20px";
+    error.innerText = LOC.background_not_responding.message;
+    document.getElementById("loading-box-container").appendChild(error);
+    document.getElementById("loading-box").hidden = false;
+}
+
+async function injectScripts(files) {
+    let errorTimeout = setTimeout(showInjectError, 10000);
+    while (true) {
+        try {
+            await chrome.runtime.sendMessage({ action: "inject", files });
+            break;
+        } catch (e) {
+            if (!String(e).includes("Receiving end does not exist")) {
+                clearTimeout(errorTimeout);
+                throw e;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+    }
+    clearTimeout(errorTimeout);
+}
+
 let page =
     realPath === ""
         ? pages[0]
@@ -861,9 +886,8 @@ if (page && !isNewTwitterPage) {
         { passive: false }
     );
 
-    chrome.runtime.sendMessage({
-        action: "inject",
-        files: [
+    await injectScripts(
+        [
             "libraries/purify.min.js",
             "libraries/twemoji.min.js",
             page.name === "settings" ? "libraries/parseCssColor.js" : "",
@@ -878,6 +902,6 @@ if (page && !isNewTwitterPage) {
             "libraries/tinytoast.js",
             "scripts/iframeNavigation.js",
             "scripts/accessibility.js",
-        ].filter((i) => i),
-    });
+        ].filter((i) => i)
+    );
 })();
