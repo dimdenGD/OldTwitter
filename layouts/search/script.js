@@ -309,7 +309,7 @@ setTimeout(async () => {
     }
     
     window.addEventListener("popstate", async () => {
-        if(document.querySelector('.tweet-viewer')) return;
+        if(inboxOpened || document.querySelector('.tweet-viewer')) return;
         cursor = undefined;
         updateSubpage();
         renderSearch();
