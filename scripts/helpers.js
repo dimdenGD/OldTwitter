@@ -1793,8 +1793,12 @@ function generateCard(tweet, tweetElement, user) {
                     button.href = `http://play.google.com/store/apps/details?id=${app.id}`;
                     button.target = "_blank";
                     button.className = `nice-button tweet-app-button tweet-app-button-${b.style}`;
+                    let action =
+                        typeof b.action === "string" && b.action
+                            ? b.action
+                            : "install";
                     button.innerText =
-                        b.action[0].toUpperCase() + b.action.slice(1);
+                        action[0].toUpperCase() + action.slice(1);
                     buttonGroup.append(button);
                 }
                 tweetElement
