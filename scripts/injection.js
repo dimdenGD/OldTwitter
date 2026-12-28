@@ -48,8 +48,8 @@ let pages = [
     {
         name: "profile",
         paths: [
-            /^\/[A-z-0-9-_]{1,15}(\/with_replies|\/media|\/likes|\/following|\/followers|\/followers_you_follow|\/lists|)$/g,
-            /^\/i\/user\/\d{2,32}(|\/with_replies|\/media|\/likes|\/following|\/followers|\/followers_you_follow|\/lists|)$/g,
+            /^\/[A-z-0-9-_]{1,15}(\/with_replies|\/media|\/likes|\/following|\/followers|\/followers_you_follow|\/lists|)$/,
+            /^\/i\/user\/\d{2,32}(|\/with_replies|\/media|\/likes|\/following|\/followers|\/followers_you_follow|\/lists|)$/,
         ],
         exclude: [
             "/home",
@@ -604,18 +604,15 @@ async function injectScripts(files) {
     clearTimeout(errorTimeout);
 }
 
-let page =
-    realPath === ""
-        ? pages[0]
-        : pages.find(
-              (p) =>
-                  (!p.exclude || !p.exclude.includes(realPath)) &&
-                  (p.paths.includes(realPath) ||
-                      p.paths.find(
-                          (r) => r instanceof RegExp && r.test(realPath)
-                      ))
-          );
-if (page && !isNewTwitterPage) {
+function findPage(path) {
+    return pages.find(
+        (p) =>
+            (!p.exclude || !p.exclude.includes(path)) &&
+            p.paths.some((r) => (r instanceof RegExp ? r.test(path) : r === path))
+    );
+}
+let page = realPath === "" ? pages[0] : findPage(realPath);
+if (page && !isNewTwitterPage && !isSpareFrame) {
     let savedBackground = "";
     try {
         savedBackground = localStorage.getItem("OTBackgroundColor") || "";
@@ -628,7 +625,20 @@ if (page && !isNewTwitterPage) {
     document.documentElement.appendChild(preloadStyle);
 }
 
+async function waitForSpareUse() {
+    let { url } = await new Promise((resolve) => {
+        listenToTop("use", resolve);
+        sendToTop("spare");
+    });
+    history.replaceState(null, "", url);
+    startSpareIntervals();
+    realPath = location.pathname;
+    page = findPage(realPath);
+    await loadVars();
+}
+
 (async () => {
+    if (isSpareFrame) await waitForSpareUse();
     if (!page || isNewTwitterPage) return;
 
     // wait for variables
@@ -888,6 +898,7 @@ if (page && !isNewTwitterPage) {
 
     await injectScripts(
         [
+            "scripts/iframeNavigation.js",
             "libraries/purify.min.js",
             "libraries/twemoji.min.js",
             page.name === "settings" ? "libraries/parseCssColor.js" : "",
@@ -900,7 +911,6 @@ if (page && !isNewTwitterPage) {
             "libraries/custom-elements.min.js",
             "libraries/emojipicker.js",
             "libraries/tinytoast.js",
-            "scripts/iframeNavigation.js",
             "scripts/accessibility.js",
         ].filter((i) => i)
     );

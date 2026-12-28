@@ -1797,7 +1797,7 @@ let userDataFunction = async user => {
     }, 5000);
     if(!INSIDE_IFRAME) {
         API.notifications.get();
-        setInterval(() => {
+        window._setInterval(() => {
             API.notifications.get(undefined, false, false);
         }, 30000);
     }
@@ -3259,25 +3259,25 @@ setInterval(() => {
                     });
                 }
             } else if(keysHeld['KeyG'] && keysHeld['KeyH']) {
-                location.href = '/';
+                goToPage('/');
             } else if(keysHeld['KeyG'] && keysHeld['KeyN']) {
-                location.href = '/notifications';
+                goToPage('/notifications');
             } else if(keysHeld['KeyG'] && keysHeld['KeyR']) {
-                location.href = '/notifications/mentions';
+                goToPage('/notifications/mentions');
             } else if(keysHeld['KeyG'] && keysHeld['KeyP']) {
-                location.href = `/${user.screen_name}`;
+                goToPage(`/${user.screen_name}`);
             } else if(keysHeld['KeyG'] && keysHeld['KeyL']) {
-                location.href = `/${user.screen_name}/likes`;
+                goToPage(`/${user.screen_name}/likes`);
             } else if(keysHeld['KeyG'] && keysHeld['KeyI']) {
-                location.href = `/${user.screen_name}/lists`;
+                goToPage(`/${user.screen_name}/lists`);
             } else if(keysHeld['KeyG'] && keysHeld['KeyM']) {
                 document.getElementById("messages").click();
             } else if(keysHeld['KeyG'] && keysHeld['KeyS']) {
-                location.href = `/old/settings`;
+                goToPage(`/old/settings`);
             } else if(keysHeld['KeyG'] && keysHeld['KeyB']) {
-                location.href = `/i/bookmarks`;
+                goToPage(`/i/bookmarks`);
             } else if(keysHeld['KeyG'] && keysHeld['KeyU']) {
-                location.href = `/old/unfollows/followers`;
+                goToPage(`/old/unfollows/followers`);
             }
         }
         window.addEventListener('keydown', (ev) => {
@@ -3293,6 +3293,10 @@ setInterval(() => {
                 keysHeld[key] = true;
                 processHotkeys();
             }
+        });
+
+        window.addEventListener('blur', () => {
+            for(let key in keysHeld) delete keysHeld[key];
         });
 
         window.addEventListener('keyup', (ev) => {
@@ -3603,7 +3607,6 @@ setInterval(() => {
         }
     }
     window.addEventListener('popstate', e => {
-        if(document.querySelector('iframe.iframe-navigation')) return;
         let tv = document.querySelector('.tweet-viewer');
         if(tv) return;
         let nm = document.querySelector('.notifications-modal');

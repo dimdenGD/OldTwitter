@@ -9,8 +9,36 @@ if (isNewTwitterPage) {
 }
 
 const iframeHostPath = "/i/release_notes";
+const isNavigationFrame = !!window.frameElement && window.frameElement.classList.contains("iframe-navigation");
+
+function sendToTop(type, data) {
+    let message = new CustomEvent("otFrameMessage", { detail: JSON.stringify({ ...data, type }), cancelable: true });
+    return !window.frameElement.dispatchEvent(message);
+}
+function listenToTop(type, callback) {
+    window.addEventListener("otTopMessage", (e) => {
+        let data = JSON.parse(e.detail);
+        if (data.type === type) callback(data);
+    });
+}
+
+let isSpareFrame = false;
+let startSpareIntervals;
 if (window.top !== window && location.pathname === iframeHostPath) {
-    let otPath = new URLSearchParams(location.search).get("ot_path");
+    let hostParams = new URLSearchParams(location.search);
+    let otPath = hostParams.get("ot_path");
+    if (isNavigationFrame && hostParams.has("ot_spare")) {
+        isSpareFrame = true;
+        window.stop();
+        document.documentElement.innerHTML = "";
+        let nativeSetInterval = setInterval;
+        let delayedIntervals = [];
+        setInterval = (...args) => delayedIntervals.push(args);
+        startSpareIntervals = () => {
+            setInterval = nativeSetInterval;
+            delayedIntervals.forEach((args) => nativeSetInterval(...args));
+        };
+    }
     if (otPath && otPath.startsWith("/") && !otPath.startsWith("//")) {
         history.replaceState(null, "", otPath);
     }

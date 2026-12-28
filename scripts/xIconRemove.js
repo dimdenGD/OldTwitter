@@ -1,3 +1,7 @@
+if (window.frameElement?.classList.contains("iframe-navigation")) {
+    window.top.location.replace(location.href);
+}
+
 setInterval(() => {
     let xIcon = document.querySelector(
         'a[href^="https://twitter.com/home"] > div > svg, a[href^="https://x.com/home"] > div > svg'

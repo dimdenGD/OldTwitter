@@ -166,10 +166,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         console.log(request, sender.tab.id);
         chrome.scripting
             .executeScript({
-                target: {
-                    tabId: sender.tab.id,
-                    allFrames: true,
-                },
+                target: { tabId: sender.tab.id, frameIds: [sender.frameId] },
                 injectImmediately: true,
                 files: request.files,
             })

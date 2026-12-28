@@ -238,7 +238,8 @@ function createSolverFrame() {
         }, 10);
     }
 }
-if (!isNewTwitterPage) createSolverFrame();
+
+if (!isNewTwitterPage && !isNavigationFrame) createSolverFrame();
 
 function solveChallenge(path, method) {
     return new Promise((resolve, reject) => {
@@ -411,6 +412,39 @@ window.addEventListener("message", async (e) => {
     }
 });
 
+let topSolves = {};
+if (isNavigationFrame) {
+    listenToTop("solved", ({ id, result, error }) => {
+        if (!topSolves[id]) return;
+        if (error) topSolves[id].reject(error);
+        else topSolves[id].resolve(result);
+        delete topSolves[id];
+    });
+}
+
+async function getTransactionId(path, method) {
+    if (isNavigationFrame) {
+        return new Promise((resolve, reject) => {
+            let id = solveId++;
+            topSolves[id] = { resolve, reject };
+            sendToTop("solve", { id, path, method });
+        });
+    }
+    try {
+        return await solveChallenge(path, method);
+    } catch (e) {
+        if (
+            !solverErrored &&
+            (String(e).includes("Solver timed out") ||
+                String(e).includes("not initialized"))
+        ) {
+            await recoverSolver(e);
+            return await solveChallenge(path, method);
+        }
+        throw e;
+    }
+}
+
 window._fetch = window.fetch;
 fetch = async function (url, options) {
     if (
@@ -435,21 +469,7 @@ fetch = async function (url, options) {
     }
     let parsedUrl = new URL(url);
     let method = options.method ? options.method.toUpperCase() : "GET";
-    let solved;
-    try {
-        solved = await solveChallenge(parsedUrl.pathname, method);
-    } catch (e) {
-        if (
-            !solverErrored &&
-            (String(e).includes("Solver timed out") ||
-                String(e).includes("not initialized"))
-        ) {
-            await recoverSolver(e);
-            solved = await solveChallenge(parsedUrl.pathname, method);
-        } else {
-            throw e;
-        }
-    }
+    let solved = await getTransactionId(parsedUrl.pathname, method);
     options.headers["x-client-transaction-id"] = solved;
     if (
         options.method &&
@@ -591,4 +611,4 @@ async function initChallenge() {
     }
 }
 
-if (!isNewTwitterPage) initChallenge();
+if (!isNewTwitterPage && !isNavigationFrame) initChallenge();

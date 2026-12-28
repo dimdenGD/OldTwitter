@@ -27,12 +27,12 @@ chrome.action.onClicked.addListener(() => {
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === "inject") {
         console.log(request, sender.tab.id);
+        let target = { tabId: sender.tab.id };
+        if (sender.documentId) target.documentIds = [sender.documentId];
+        else target.frameIds = [sender.frameId];
         chrome.scripting
             .executeScript({
-                target: {
-                    tabId: sender.tab.id,
-                    allFrames: true,
-                },
+                target,
                 injectImmediately: true,
                 files: request.files,
             })
