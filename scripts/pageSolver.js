@@ -98,6 +98,13 @@
                         if (url.protocol !== "https:" || url.hostname !== "abs.twimg.com") {
                             throw new Error("Bad challenge url");
                         }
+                        if (data.importMap) {
+                            let script = document.createElement("script");
+                            script.type = "importmap";
+                            if (scriptNonce) script.nonce = scriptNonce;
+                            script.textContent = data.importMap;
+                            document.head.appendChild(script);
+                        }
                         let mod = await import(url.href);
                         solver = await mod.default();
                     } else {

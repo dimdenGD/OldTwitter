@@ -492,11 +492,12 @@ function findChallengeModuleInHtml(html) {
     return `${m[2]}${names[0]}.js`;
 }
 
-async function findChallengeModule(entryUrl) {
+async function findChallengeModule(entryUrl, imports) {
     let queue = [entryUrl];
     let seen = new Set();
     while (queue.length && seen.size < 30) {
         let url = queue.shift();
+        url = imports[url] || url;
         if (seen.has(url)) continue;
         seen.add(url);
         let code = await _fetch(url).then((res) => res.text());
@@ -549,7 +550,7 @@ async function initChallenge() {
         ).map((svg) => svg.outerHTML);
 
         let initData;
-        let vendorMatch = homepageData.match(/vendor.(\w+).js"/);
+        let vendorMatch = homepageData.match(/\/vendor\.(\w+)\.js"/);
         let entryMatch = homepageData.match(
             /https:\/\/abs\.twimg\.com\/[\w\/.-]+\/entry-client-[\w-]+\.js/
         );
@@ -562,11 +563,13 @@ async function initChallenge() {
             initData = { challengeCode, vendorCode: vendorMatch[1] };
         } else if (entryMatch) {
             // new vite client
+            let importMap = dom.querySelector('script[type="importmap"]')?.textContent;
+            let imports = (importMap && JSON.parse(importMap).imports) || {};
             let challengeUrl =
                 findChallengeModuleInHtml(homepageData) ||
-                (await findChallengeModule(entryMatch[0]));
+                (await findChallengeModule(entryMatch[0], imports));
             if (!challengeUrl) throw new Error("Challenge module not found");
-            initData = { challengeUrl };
+            initData = { challengeUrl, importMap };
         } else {
             throw new Error("Unknown client");
         }

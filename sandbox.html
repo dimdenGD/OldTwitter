@@ -74,6 +74,12 @@
                             throw new Error('Bad challenge url');
                         }
                         setPageData(data);
+                        if (data.importMap) {
+                            let script = document.createElement('script');
+                            script.type = 'importmap';
+                            script.textContent = data.importMap;
+                            document.head.appendChild(script);
+                        }
                         let mod = await import(url.href);
                         solver = await mod.default();
                         event.source.postMessage({ action: 'ready' }, event.origin);
