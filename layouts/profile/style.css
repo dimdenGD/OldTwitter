@@ -945,7 +945,7 @@ body.body-old-ui .user-item-btn.follow:before {
 .profile-additional-based-in:before {
     content: "\f205"
 }
-.profile-additional-birth-today {
+.profile-additional-birth-today:not(.profile-additional-birth-me) {
     animation: rainbow 5s infinite
 }
 @keyframes rainbow {
