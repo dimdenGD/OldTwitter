@@ -401,6 +401,44 @@ for(let localeName of locales) {
     }
 }
 
+// Tests that the rainbow birthday animation cannot reveal the obscured birth date on your own profile
+const profileCss = fs.readFileSync(path.join(__dirname, 'layouts', 'profile', 'style.css'), 'utf8');
+const ruleRegex = /([^{}]+)\{([^{}]*)\}/g;
+let rainbowSelectors = [];
+let rule;
+while((rule = ruleRegex.exec(profileCss)) !== null) {
+    if(/animation\s*:\s*rainbow\b/.test(rule[2])) {
+        rainbowSelectors = rainbowSelectors.concat(rule[1].split(',').map(s => s.trim()));
+    }
+}
+const selectorMatchesClasses = (selector, classes) => {
+    const notClasses = [];
+    const baseSelector = selector.replace(/:not\(([^)]+)\)/g, (_, inner) => {
+        notClasses.push(...inner.match(/\.[a-zA-Z0-9_-]+/g) || []);
+        return '';
+    });
+    const requiredClasses = baseSelector.match(/\.[a-zA-Z0-9_-]+/g) || [];
+    return requiredClasses.every(c => classes.includes(c.slice(1)))
+        && notClasses.every(c => !classes.includes(c.slice(1)));
+};
+const ownBirthdayClasses = ['profile-additional-thing', 'profile-additional-birth', 'profile-additional-birth-me', 'profile-additional-birth-today'];
+const otherBirthdayClasses = ['profile-additional-thing', 'profile-additional-birth', 'profile-additional-birth-today'];
+if(!rainbowSelectors.length) {
+    console.error('❌ No rainbow animation rule found in layouts/profile/style.css');
+    errors = true;
+} else {
+    if(rainbowSelectors.some(s => selectorMatchesClasses(s, ownBirthdayClasses))) {
+        console.error('❌ Rainbow birthday animation applies to the hidden birth date on your own profile');
+        errors = true;
+    } else {
+        console.log('✅ Own profile birth date stays covered on birthdays');
+    }
+    if(!rainbowSelectors.some(s => selectorMatchesClasses(s, otherBirthdayClasses))) {
+        console.error('❌ Rainbow birthday animation no longer applies to other profiles');
+        errors = true;
+    }
+}
+
 if(errors) {
     process.exit(1);
 } else {
