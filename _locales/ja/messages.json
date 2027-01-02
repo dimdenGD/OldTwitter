@@ -590,6 +590,8 @@
 	"custom_downloadtemplate_hintFilename": { "message": "<code>{filename}</code>: pbs.twimg.comからアップロードしてある元ファイル名" },
 	
 	"media_carousel": { "message": "複数の画像を含むツイートをスクロール可能なカルーセル表示にする" },
+	"shorten_long_tweets": { "message": "280文字を超えるツイートを短く表示する" },
+	"show_more": { "message": "さらに表示" },
 	"block_grok_edit": { "message": "アップロードした画像をGrokが編集できないようにする" },
 	"use_retweeted_id": { "message": "リツイートで表示されたツイートを、いいねまたはリツイートした際にリツイートしたユーザーに通知する" },
 	"keep_timeline_position": { "message": "タイムライン更新時に表示位置を維持する" },
@@ -637,6 +639,25 @@
 	"new_tweets_shown": { "message": "新しいツイートを$COUNT$件表示しました", "placeholders": { "count": { "content": "5" } } },
 	"outdated_version": { "message": "OldTwitterの最新版が公開されています。" },
 	"update_before_reporting": { "message": "報告する前に、最新版に更新してみて下さい。" },
-	"unfollow_sure": { "message": "@$SCREEN_NAME$さんのフォローを解除しますか？", "placeholders": { "screen_name": { "content": "CoolPerson2000" } } }
+	"unfollow_sure": { "message": "@$SCREEN_NAME$さんのフォローを解除しますか？", "placeholders": { "screen_name": { "content": "CoolPerson2000" } } },
+	"copy_text": { "message": "テキストをコピー" },
+	"rate_limited": { "message": "レート制限中です。あと$MINUTES$分お待ちください", "placeholders": { "minutes": { "content": "5" } } },
+	"discard_tweet_sure": { "message": "このツイートを破棄しますか？" },
+	"create_timeline": { "message": "タイムラインを作成" },
+	"edit_timeline": { "message": "タイムラインを編集" },
+	"delete_timeline_sure": { "message": "このタイムラインを削除しますか？" },
+	"timeline_base": { "message": "元にするタイムライン" },
+	"links": { "message": "リンク" },
+	"filter_show": { "message": "表示する" },
+	"filter_hide": { "message": "表示しない" },
+	"filter_only": { "message": "これだけを表示" },
+	"filter_only_photos": { "message": "画像だけを表示" },
+	"filter_only_videos": { "message": "動画だけを表示" },
+	"disable_algo_timeline": { "message": "アルゴリズムによるタイムラインを無効にする" },
+	"block_algo_timeline": { "message": "再び有効にできないようにする" },
+	"block_algo_timeline_off": { "message": "制限しない" },
+	"block_algo_timeline_sure": { "message": "$DATE$までの$TIME$、アルゴリズムによるタイムラインを有効に戻せなくなります。この操作は取り消せず、再インストールしても元に戻りません。よろしいですか？", "placeholders": { "time": { "content": "1 week" }, "date": { "content": "July 1, 2026 at 12:00 PM" } } },
+	"algo_timeline_unblocks": { "message": "$DATE$に制限が解除されます", "placeholders": { "date": { "content": "July 1, 2026 at 12:00 PM" } } },
+	"background_not_responding": { "message": "OldTwitterのバックグラウンドスクリプトを起動できません。ブラウザを再起動するか、拡張機能をオフにしてからオンにし直してください。" }
 
 }
