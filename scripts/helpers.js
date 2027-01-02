@@ -1106,21 +1106,12 @@ async function renderTweetBodyHTML(t, is_quoted) {
     full_text_array = Array.from(t.full_text);
 
     if (t.entities.richtext) {
+        // richtext indices count UTF-16 units, but full_text_array is split by code points
+        let toArrayIndex = (index) =>
+            Array.from(t.full_text.slice(0, index)).length;
         t.entities.richtext.forEach((snippet) => {
-            //if i felt like it, id write a long-winded series of comments on how much i hate emojis. but i'll refrain
-            //and this *still* doesnt work properly with flag emojis
-            //im just glad it works at all
-
-            let textBeforeSnippet = t.full_text.slice(0, snippet.from_index);
-            let emojisBeforeSnippet = textBeforeSnippet.match(
-                /\p{Extended_Pictographic}/gu
-            );
-            emojisBeforeSnippet = emojisBeforeSnippet
-                ? emojisBeforeSnippet.length
-                : 0;
-
-            let fromIndex = snippet.from_index - emojisBeforeSnippet;
-            let toIndex = snippet.to_index - emojisBeforeSnippet;
+            let fromIndex = toArrayIndex(snippet.from_index);
+            let toIndex = toArrayIndex(snippet.to_index);
 
             index_map[fromIndex] = [
                 toIndex,
